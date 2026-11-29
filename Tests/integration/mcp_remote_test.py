@@ -20,7 +20,7 @@ import time
 import httpx
 import pytest
 
-from conftest import post_chat_rotating_seeds, MCP_AUTH_HEADERS
+from conftest import GUARDRAIL_SEEDS, post_chat_rotating_seeds, MCP_AUTH_HEADERS
 
 # Whole-suite marker: these tests drive real on-device generation (or, for
 # the permit/benchmark suites, need Apple Intelligence up); GitHub CI cannot
@@ -333,7 +333,7 @@ def test_remote_mcp_streaming_tool_auto_execute(apfel_remote_mcp_url):
     observed blocking a release at preflight. Retry a few attempts before
     failing, per the #324 hardening policy."""
     content = ""
-    for _ in range(3):
+    for seed in GUARDRAIL_SEEDS:
         chunks = []
         with httpx.stream(
             "POST",
@@ -348,6 +348,7 @@ def test_remote_mcp_streaming_tool_auto_execute(apfel_remote_mcp_url):
                     }
                 ],
                 "stream": True,
+                "seed": seed,
             },
             timeout=TIMEOUT,
         ) as resp:
@@ -368,7 +369,7 @@ def test_remote_mcp_streaming_tool_auto_execute(apfel_remote_mcp_url):
             return
     assert content, "No content in streaming response"
     assert False, (
-        f"Expected '20501' (247*83) in streamed response after 3 attempts: {content}"
+        f"Expected '20501' (247*83) in streamed response after {len(GUARDRAIL_SEEDS)} seeds: {content}"
     )
 
 
