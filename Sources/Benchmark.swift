@@ -681,9 +681,7 @@ private func signature(for entries: [Transcript.Entry]) -> [String] {
             } else {
                 return "reasoning"
             }
-        case .data:
-            return "data"
-        @unknown default:
+        default:
             return "unknown"
         }
     }

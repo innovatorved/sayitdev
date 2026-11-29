@@ -191,9 +191,7 @@ actor TokenCounter {
                 if #available(macOS 27.0, *) {
                     for seg in r.segments { if case .text(let t) = seg { total += max(1, t.content.count / 4) } }
                 }
-            case .data:
-                break
-            @unknown default:
+            default:
                 break
             }
         }
