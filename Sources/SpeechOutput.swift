@@ -38,6 +38,12 @@ private final class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDele
 }
 
 enum SpeechOutput {
+    /// Retained on MainActor so AVSpeechSynthesizer is never deallocated while
+    /// internal Speech/Audio XPC callbacks are still tearing down (deallocating
+    /// a local AVSpeechSynthesizer immediately after speech causes SIGSEGV).
+    @MainActor
+    private static let speakSynthesizer = AVSpeechSynthesizer()
+
     @MainActor
     static func resolveVoice(config: VoiceConfig) async -> AVSpeechSynthesisVoice? {
         if config.voiceName?.lowercased() == "personal" {
@@ -82,7 +88,10 @@ enum SpeechOutput {
         guard !trimmed.isEmpty else { return }
         let voice = await resolveVoice(config: config)
         let utterance = makeUtterance(trimmed, config: config, voice: voice)
-        let synthesizer = AVSpeechSynthesizer()
+        let synthesizer = speakSynthesizer
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
 
         // CLI tools must pump RunLoop.main or AVSpeechSynthesizer never completes.
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
@@ -99,6 +108,10 @@ enum SpeechOutput {
             }
             let delegate = SpeechSynthesizerDelegate(onFinish: finish)
             synthesizer.delegate = delegate
+            defer {
+                delegate.cancel()
+                synthesizer.delegate = nil
+            }
             synthesizer.speak(utterance)
 
             let rate = max(utterance.rate, 0.01)
@@ -119,7 +132,6 @@ enum SpeechOutput {
                     }
                 }
             }
-            delegate.cancel()
             finish()
         }
 

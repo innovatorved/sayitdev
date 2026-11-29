@@ -460,8 +460,12 @@ def test_chat_context_rotation_failure_exits_nonzero():
     cleanly - a wrapper script otherwise sees success despite the session dying.
     """
     require_model()
+    info = run_cli(["--model-info"], timeout=15)
+    m = re.search(r"context:\s+(\d+)\s+tokens", strip_ansi(info.stdout))
+    context_window = int(m.group(1)) if m else 4096
+    reserve = str(max(context_window - 6, 4090))
     returncode, output = _run_chat_until_natural_exit(
-        ["--chat", "--context-strategy", "strict", "--context-output-reserve", "4090"],
+        ["--chat", "--context-strategy", "strict", "--context-output-reserve", reserve],
         first_input=b"hello\n",
     )
     assert returncode == 4, (

@@ -435,7 +435,7 @@ func chat(systemPrompt: String?, initialContext: String? = nil, options: Session
     let mcpTools = await mcpManager?.allTools() ?? []
     let hasMCPTools = !mcpTools.isEmpty
 
-    let model = makeModel(permissive: options.permissive)
+    let model = makeModel(permissive: options.permissive || hasMCPTools)
     var session: LanguageModelSession
     if hasMCPTools {
         // Build session with ALL tool schemas as text instructions and NO native

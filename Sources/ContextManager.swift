@@ -57,7 +57,12 @@ enum ContextManager {
             finalPrompt = text
             history = Array(conversation.dropLast())
         }
-        let model = makeModel(permissive: options.permissive)
+        // macOS 27.2's default guardrail flags out-of-band `{"tool_calls": ...}`
+        // JSON generation as a safety violation. Enable permissive guardrails
+        // for tool-augmented sessions while keeping default guardrails for
+        // normal non-tool requests.
+        let hasActiveTools = !(effectiveTools?.isEmpty ?? true)
+        let model = makeModel(permissive: options.permissive || hasActiveTools)
 
         // Convert tools: native ToolDefinitions + text fallback for failures
         var nativeToolDefs: [Transcript.ToolDefinition] = []
