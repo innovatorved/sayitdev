@@ -87,19 +87,6 @@ func runCLIErrorsTests() {
         }
     }
 
-    // -- fileReadError --
-
-    test("fileReadError contains the path") {
-        let err = CLIErrors.fileReadError(path: "missing.txt", reason: "no such file")
-        try assertTrue(err.message.contains("missing.txt"))
-    }
-
-    test("fileReadError contains the reason text") {
-        let err = CLIErrors.fileReadError(path: "binary.dat", reason: "cannot attach binary file")
-        try assertTrue(err.message.contains("cannot attach binary file"))
-        try assertTrue(err.message.contains("binary.dat"))
-    }
-
     // -- type check: all helpers return CLIParseError --
 
     test("all CLIErrors helpers return CLIParseError type") {
@@ -107,12 +94,10 @@ func runCLIErrorsTests() {
         let b: CLIParseError = CLIErrors.invalidValue(got: "x", kind: "foo kind", hint: "y")
         let c: CLIParseError = CLIErrors.unknownOption("--foo")
         let d: CLIParseError = CLIErrors.modeConflict("--a", "--b")
-        let e: CLIParseError = CLIErrors.fileReadError(path: "p", reason: "r")
         // If this compiles and each value is non-empty, we are done.
         try assertTrue(!a.message.isEmpty)
         try assertTrue(!b.message.isEmpty)
         try assertTrue(!c.message.isEmpty)
         try assertTrue(!d.message.isEmpty)
-        try assertTrue(!e.message.isEmpty)
     }
 }

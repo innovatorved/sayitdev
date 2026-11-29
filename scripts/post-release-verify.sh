@@ -94,10 +94,10 @@ if gh release download "v$version" --repo innovatorved/sayitdev \
     tar -C "$work" -xzf "$work/$tarball" dev 2>/dev/null || true
     if [ -f "$work/dev" ]; then
         sig=$(codesign -dvv "$work/dev" 2>&1 || true)
-        if echo "$sig" | grep -q "TeamIdentifier=7D2YX5DQ6M"; then
-            pass "binary is Developer ID signed (TeamIdentifier=7D2YX5DQ6M)"
+        if echo "$sig" | grep -q "TeamIdentifier=CB844J86FG"; then
+            pass "binary is signed (TeamIdentifier=CB844J86FG)"
         else
-            fail "binary is not Developer ID signed (TeamIdentifier 7D2YX5DQ6M not found)"
+            fail "binary is not signed with expected TeamIdentifier (CB844J86FG not found)"
         fi
     else
         fail "could not extract dev binary from tarball"
@@ -107,11 +107,10 @@ else
 fi
 rm -rf "$work"
 
-# --- 5. Homebrew (informational) ---
-step "Homebrew (informational)"
-echo "homebrew-core autobump is async - may take up to 24h."
-echo "Check: brew info dev"
-echo "Manual bump: brew bump-formula-pr dev --url=<tarball-url> --sha256=<hash>"
+# --- 5. Homebrew tap (informational) ---
+step "Homebrew tap (informational)"
+echo "Check: brew info innovatorved/tap/dev"
+echo "Upgrade: brew upgrade innovatorved/tap/dev"
 
 # --- Summary ---
 step "Summary"

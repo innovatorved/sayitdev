@@ -136,18 +136,6 @@ func fitsTranscriptBudget(
     await TokenCounter.shared.count(entries: entries) <= budget
 }
 
-func fitsTranscriptBudget(
-    base: [Transcript.Entry],
-    history: [Transcript.Entry],
-    final: Transcript.Entry? = nil,
-    budget: Int
-) async -> Bool {
-    await fitsTranscriptBudget(
-        assembleTranscriptEntries(base: base, history: history, final: final),
-        budget: budget
-    )
-}
-
 func fitsTranscriptBudget<BaseEntries: Collection, HistoryEntries: Collection>(
     base: BaseEntries,
     history: HistoryEntries,
@@ -285,7 +273,7 @@ func processPrompt(
     var toolLog: [ToolLogEntry] = []
     if let result = try await executeMCPToolCallsForCLI(
         in: content, mcpManager: mcpManager, userPrompt: prompt,
-        systemPrompt: systemPrompt, options: genOpts
+        systemPrompt: systemPrompt, sessionOptions: options, options: genOpts
     ) {
         content = result.content
         toolLog = result.toolLog.map { ToolLogEntry(name: $0.name, args: $0.args, result: $0.result, isError: $0.isError) }
@@ -393,6 +381,7 @@ func executeMCPToolCallsForCLI(
     mcpManager: MCPManager?,
     userPrompt: String,
     systemPrompt: String?,
+    sessionOptions: SessionOptions = .defaults,
     options: GenerationOptions
 ) async throws -> (content: String, toolLog: [(name: String, args: String, result: String, isError: Bool)])? {
     guard let executed = try await detectAndExecuteMCPTools(in: content, mcpManager: mcpManager) else {
@@ -400,7 +389,7 @@ func executeMCPToolCallsForCLI(
     }
 
     var aggregatedLog = executed.toolLog
-    let plainSession = makeSession(systemPrompt: systemPrompt)
+    let plainSession = makeSession(systemPrompt: systemPrompt, options: sessionOptions)
     let overhead = cliFollowUpOverhead(userPrompt: userPrompt, systemPrompt: systemPrompt)
     var toolResult = await truncateToolResultToBudget(
         executed.resultParts.joined(separator: "\n"), overhead: overhead)

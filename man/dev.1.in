@@ -129,6 +129,10 @@ is taken as the prompt verbatim, even if it starts with a dash.
 Attach file content to the prompt. Repeatable; accepts multiple
 files.
 .TP
+.BR \-i ", " \-\-image " " \fIpath\fR
+Attach an image file to the prompt for on-device vision analysis.
+Repeatable; accepts multiple images.
+.TP
 .BR \-s ", " \-\-system " " \fItext\fR
 Set a system prompt. Applied once per session.
 .TP
@@ -385,12 +389,12 @@ to
 .TP
 .BI \-\-audio-format " fmt"
 File format for server TTS rendering:
-.BR wav " (default), "
-.BR pcm ", or "
-.BR aac .
-.B mp3
+.BR wav " (default) or "
+.BR pcm .
+.B mp3 ,
+.B opus ,
 and
-.B opus
+.B aac
 are not supported on-device.
 .TP
 .B \-\-timestamps
@@ -566,9 +570,8 @@ Default speaking rate (0.25–4.0).
 .TP
 .B DEV_TTS_FORMAT
 Default server TTS file format:
-.BR wav ", "
-.BR pcm ", or "
-.BR aac .
+.BR wav " or "
+.BR pcm .
 .TP
 .B DEV_AUDIO_INPUT
 Default microphone device UID for
@@ -756,13 +759,13 @@ Requires Apple Silicon, macOS 26 (Tahoe) or newer, and Apple
 Intelligence enabled in System Settings.
 .IP \[bu]
 On-device TTS supports
-.BR wav ", "
-.BR pcm ", and "
-.BR aac
-only; request
-.B mp3
+.BR wav " and "
+.BR pcm
+only; requesting
+.BR mp3 ,
+.BR opus ,
 or
-.B opus
+.B aac
 over the HTTP API returns 400.
 .SH "SEE ALSO"
 .BR jq (1),

@@ -460,10 +460,10 @@ def test_count_tokens_fallback_warning_names_real_reason():
 
 def test_count_tokens_strict_exit_over_budget():
     """--strict exits 4 when input exceeds the token budget.
-    50 000 x's ≈ 6 200 real tokens (measured: 20 000 x's → 2 508 tokens),
-    safely above the 3 584-token budget regardless of tokenizer path.
+    100 000 x's ≈ 12 500 real tokens, safely above both 4 096- and 8 192-token
+    context windows regardless of tokenizer path.
     """
-    huge = "x" * 50000
+    huge = "x" * 100000
     result = run_cli(["--count-tokens", "--strict", huge], timeout=30)
     assert result.returncode == 4, f"expected exit 4, got {result.returncode}: {result.stderr}"
 

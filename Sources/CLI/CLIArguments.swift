@@ -454,7 +454,7 @@ extension CLIArguments {
         if let raw = envValue("DEV_TTS_FORMAT"), let fmt = AudioOutputFormat.parse(raw) {
             result.audioFormat = fmt
         } else if let raw = env["DEV_TTS_FORMAT"], !raw.isEmpty {
-            result.warnings.append("ignoring DEV_TTS_FORMAT=\(raw) (use wav, pcm, or aac)")
+            result.warnings.append("ignoring DEV_TTS_FORMAT=\(raw) (use wav or pcm)")
         }
         result.inputDeviceUID = env["DEV_AUDIO_INPUT"].flatMap { $0.isEmpty ? nil : $0 }
         result.voiceName = env["DEV_TTS_VOICE"].flatMap { $0.isEmpty ? nil : $0 }
@@ -715,15 +715,21 @@ extension CLIArguments {
 
             case "--rate":
                 i += 1
-                guard i < args.count, let d = Double(args[i]), d >= 0.25, d <= 4.0 else {
-                    throw CLIErrors.invalidValue(got: i < args.count ? args[i] : "", kind: "rate", hint: "use 0.25–4.0")
+                guard i < args.count else {
+                    throw CLIErrors.requires("--rate", "a number in 0.25–4.0")
+                }
+                guard let d = Double(args[i]), d >= 0.25, d <= 4.0 else {
+                    throw CLIErrors.invalidValue(got: args[i], kind: "rate", hint: "use 0.25–4.0")
                 }
                 result.ttsRate = Float(d)
 
             case "--audio-format":
                 i += 1
-                guard i < args.count, let fmt = AudioOutputFormat.parse(args[i]) else {
-                    throw CLIErrors.invalidValue(got: i < args.count ? args[i] : "", kind: "audio format", hint: "use wav, pcm, or aac")
+                guard i < args.count else {
+                    throw CLIErrors.requires("--audio-format", "a format (wav or pcm)")
+                }
+                guard let fmt = AudioOutputFormat.parse(args[i]) else {
+                    throw CLIErrors.invalidValue(got: args[i], kind: "audio format", hint: "use wav or pcm")
                 }
                 result.audioFormat = fmt
 

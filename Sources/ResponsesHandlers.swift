@@ -165,7 +165,8 @@ func handleResponses(_ request: Request, context: some RequestContext) async thr
         permissive: serverState.config.permissive,
         contextConfig: ContextConfig(
             strategy: .newestFirst, maxTurns: nil,
-            outputReserve: BodyLimits.defaultOutputReserveTokens),
+            outputReserve: BodyLimits.defaultOutputReserveTokens,
+            permissive: serverState.config.permissive),
         retryEnabled: serverState.config.retryEnabled,
         retryCount: serverState.config.retryCount
     )

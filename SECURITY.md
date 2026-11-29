@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | Yes       |
-| < 1.0   | No        |
+| 1.2.x   | Yes       |
+| < 1.2   | No        |
 
 ## Reporting a Vulnerability
 
@@ -14,7 +14,7 @@ If you believe you have found a security vulnerability in dev, please report it 
 **Preferred:** Use GitHub's private vulnerability reporting:
 https://github.com/innovatorved/sayitdev/security/advisories/new
 
-**Alternative:** Email fe at f19n dot com with:
+Include:
 - Description of the vulnerability
 - Steps to reproduce
 - Expected vs actual behavior

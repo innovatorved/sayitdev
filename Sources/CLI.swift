@@ -52,14 +52,16 @@ func singlePrompt(
 
     debugLog("single", "prompt_length=\(prompt.count) stream=\(stream) mcp=\(hasMCPTools) code=\(codeOnly) images=\(imagePaths.count)")
 
-    var imageURLs: [URL] = []
+    var resolvedImages: [ResolvedImage] = []
     for path in imagePaths {
-        if let resolved = try? await ImagePayloadResolver.resolve(urlString: path) {
-            imageURLs.append(resolved)
+        if let resolved = try? await ImagePayloadResolver.resolve(urlString: path, allowLocalFiles: true) {
+            resolvedImages.append(resolved)
         } else {
             printStderr("\(styledErr("dev:", .red)) failed to resolve image: \(path)")
         }
     }
+    defer { resolvedImages.forEach { $0.cleanup() } }
+    let imageURLs = resolvedImages.map(\.url)
 
     let session: LanguageModelSession
     let finalPrompt: String
@@ -155,14 +157,16 @@ func structuredSinglePrompt(
     let genOpts = makeGenerationOptions(options)
     debugLog("schema", "prompt_length=\(prompt.count) schema_name=\(schemaName) images=\(imagePaths.count)")
 
-    var imageURLs: [URL] = []
+    var resolvedImages: [ResolvedImage] = []
     for path in imagePaths {
-        if let resolved = try? await ImagePayloadResolver.resolve(urlString: path) {
-            imageURLs.append(resolved)
+        if let resolved = try? await ImagePayloadResolver.resolve(urlString: path, allowLocalFiles: true) {
+            resolvedImages.append(resolved)
         } else {
             printStderr("\(styledErr("dev:", .red)) failed to resolve image: \(path)")
         }
     }
+    defer { resolvedImages.forEach { $0.cleanup() } }
+    let imageURLs = resolvedImages.map(\.url)
 
     let targetImageURLs = imageURLs
     let retryMax = options.retryEnabled ? options.retryCount : 0
@@ -752,7 +756,8 @@ func performUpdate() {
     }
 
     // Check for updates via brew
-    let outdatedJSON = shellOutput(brewExec, args: ["info", "--json=v2", "dev"])
+    let formulaName = "innovatorved/tap/dev"
+    let outdatedJSON = shellOutput(brewExec, args: ["info", "--json=v2", formulaName])
     guard let data = outdatedJSON.data(using: .utf8),
           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let formulae = json["formulae"] as? [[String: Any]],
@@ -760,7 +765,7 @@ func performUpdate() {
           let installed = formula["installed"] as? [[String: Any]],
           let installedVersion = installed.first?["version"] as? String,
           let stable = (formula["versions"] as? [String: Any])?["stable"] as? String else {
-        print("Could not check for updates. Try: brew upgrade dev")
+        print("Could not check for updates. Try: brew upgrade \(formulaName)")
         return
     }
 
@@ -785,13 +790,13 @@ func performUpdate() {
         return
     }
 
-    print(styled("Running: brew upgrade dev", .dim))
-    let result = shellPassthrough(brewExec, args: ["upgrade", "dev"])
+    print(styled("Running: brew upgrade \(formulaName)", .dim))
+    let result = shellPassthrough(brewExec, args: ["upgrade", formulaName])
     if result == 0 {
         let newVersion = shellOutput(devExec, args: ["--version"]).trimmingCharacters(in: .whitespacesAndNewlines)
         print(styled("Updated to \(newVersion)", .green))
     } else {
-        printError("brew upgrade failed (exit \(result)). Try manually: brew upgrade dev")
+        printError("brew upgrade failed (exit \(result)). Try manually: brew upgrade \(formulaName)")
     }
 }
 
@@ -877,6 +882,7 @@ func printUsage(to handle: FileHandle = .standardOutput) {
 
     \(styled("OPTIONS:", .yellow, .bold))
       -f, --file <path>         Attach file content to prompt (repeatable)
+      -i, --image <path>        Attach image to prompt for vision (repeatable)
       -s, --system <text>       Set a system prompt
           --system-file <path>  Read system prompt from file
           --schema <path>       Constrain output to a JSON Schema file (guaranteed valid JSON)
@@ -910,7 +916,7 @@ func printUsage(to handle: FileHandle = .standardOutput) {
           --voice-name <id>      TTS voice id or 'personal' [DEV_TTS_VOICE]
           --locale <id>          STT locale (e.g. en-US) [DEV_STT_LOCALE]
           --rate <n>             TTS speaking rate 0.25–4.0 [DEV_TTS_RATE]
-          --audio-format <fmt>   TTS file format: wav, pcm, aac [DEV_TTS_FORMAT]
+          --audio-format <fmt>   TTS file format: wav, pcm [DEV_TTS_FORMAT]
           --timestamps           Include timing in transcriptions (verbose_json/srt/vtt)
 
       -h, --help                Show this help
@@ -962,7 +968,7 @@ func printUsage(to handle: FileHandle = .standardOutput) {
       DEV_TTS_VOICE           Default TTS voice id or 'personal'
       DEV_STT_LOCALE          Default STT locale (e.g. en-US)
       DEV_TTS_RATE            Default speaking rate (0.25–4.0)
-      DEV_TTS_FORMAT          Default TTS file format: wav, pcm, aac
+      DEV_TTS_FORMAT          Default TTS file format: wav, pcm
       DEV_AUDIO_INPUT         Default microphone device UID
       NO_COLOR                  Disable colored output (https://no-color.org)
 
@@ -993,7 +999,7 @@ func printUsage(to handle: FileHandle = .standardOutput) {
       \(appName) --count-tokens -f README.md "Summarize this"
       \(appName) --count-tokens -o json "hello" | jq .
       DEV_SYSTEM_PROMPT="Be brief" \(appName) "Explain TCP"
-      \(appName) --serve --port 3000 --host 0.0.0.0 --cors
+      \(appName) --serve --port 3000 --host 0.0.0.0 --token secret --cors
       \(appName) --speak "Hello from SayItDev"
       echo "Read this" | \(appName) --speak
       \(appName) --listen

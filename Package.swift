@@ -26,8 +26,7 @@ let package = Package(
         .target(
             name: "SayItDevCore",
             dependencies: [],
-            path: "Sources/Core",
-            exclude: ["ApfelCore.docc"]
+            path: "Sources/Core"
         ),
         // CLI argument parsing — depends on SayItDevCore for ContextStrategy
         .target(

@@ -114,17 +114,13 @@ GitHub CI (`ci.yml`) runs on every push/PR as a safety net, but it is a **subset
 
 GitHub CI **cannot** run the full integration suite because GitHub-hosted `macos-26` runners are arm64 VMs without Apple Intelligence. Full qualification runs locally on a Mac with Apple Intelligence via `make preflight` and `make release`. This local run is the real gate - no release ships without it.
 
-## Distribution channels
+## Distribution channel
 
-Each release is published through three channels. All three pull the same tarball from the GitHub Release; nothing is rebuilt per-channel. The `dev` binary inside is Developer ID signed under a hardened runtime and the submission is notarized by Apple (it is not stapled - a bare CLI binary in a tarball cannot carry a stapled ticket, so Gatekeeper verifies notarization online). A second asset, `dev-<version>-arm64-macos.tar.gz.sha256`, publishes the checksum independently of the Homebrew formula; `scripts/post-release-verify.sh` cross-checks the tarball digest against both and confirms the Developer ID TeamIdentifier.
+Each release is published via GitHub Releases and the Homebrew tap (`innovatorved/homebrew-tap`). Both pull the same tarball from the GitHub Release; nothing is rebuilt per-channel. A second asset, `dev-<version>-arm64-macos.tar.gz.sha256`, publishes the checksum independently of the Homebrew formula; `scripts/post-release-verify.sh` cross-checks the tarball digest against both.
 
 | Channel | How fresh | Mechanism |
 |---------|-----------|-----------|
-| [homebrew-core](https://github.com/Homebrew/homebrew-core/blob/master/Formula/a/dev.rb) (`brew install dev`) | Up to ~24h after release | Homebrew `autobump-PR` bot detects new GitHub Releases and opens a formula-bump PR. |
 | [innovatorved/homebrew-tap](https://github.com/innovatorved/homebrew-tap) (`brew install innovatorved/tap/dev`) | Synchronous with release | `scripts/publish-release.sh` pushes the new formula directly as part of `make release`. |
-| [nixpkgs](https://github.com/NixOS/nixpkgs/tree/master/pkgs/by-name/ap/dev-llm) (`nix profile install nixpkgs#dev-llm`) | Days to weeks | `make release` opens a build-verified bump PR on `NixOS/nixpkgs` (`scripts/publish-nixpkgs-bump.sh`); a committer merges it. `r-ryantm` CANNOT help (darwin-only, Linux-only bot). A twice-daily launchd catch-up (`scripts/nixpkgs-bump-cron.sh`) re-advances the PR and emails Franz if the bump ever fails. See [nixpkgs.md](nixpkgs.md). |
-
-All three channels are "owned" in the sense that we file PRs against them and respond to reviewer feedback - but merges into homebrew-core and nixpkgs are gated by their respective maintainer communities. The tap is the only channel where we merge directly.
 
 ## Versioning rules
 

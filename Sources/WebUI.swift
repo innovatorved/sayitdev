@@ -13,7 +13,8 @@ public enum WebUIContent {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Chatbot — On-Device Intelligence</title>
+  <title>SayItDev — On-Device AI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23171717'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2310b981'/%3E%3C/svg%3E">
   <style>
     /* ═══════════════════════════════════════════════════════════════
        Design Tokens & Themes — innovatorved/chatbot (shadcn/ui + Tailwind)
@@ -22,24 +23,14 @@ public enum WebUIContent {
       color-scheme: light;
       --background: 0 0% 100%;
       --foreground: 0 0% 9%;
-      --card: 0 0% 100%;
-      --card-foreground: 0 0% 9%;
-      --popover: 0 0% 100%;
-      --popover-foreground: 0 0% 9%;
       --primary: 0 0% 9%;
       --primary-foreground: 0 0% 98%;
-      --secondary: 0 0% 96.1%;
-      --secondary-foreground: 0 0% 9%;
       --muted: 0 0% 96.1%;
       --muted-foreground: 0 0% 45.1%;
       --accent: 0 0% 96.1%;
-      --accent-foreground: 0 0% 9%;
       --destructive: 0 84.2% 60.2%;
-      --destructive-foreground: 0 0% 98%;
       --border: 0 0% 89.8%;
-      --input: 0 0% 89.8%;
       --ring: 0 0% 3.9%;
-      --radius: 0.75rem;
 
       --sidebar-background: 0 0% 98%;
       --sidebar-foreground: 0 0% 26.1%;
@@ -55,22 +46,13 @@ public enum WebUIContent {
       color-scheme: dark;
       --background: 0 0% 10%;
       --foreground: 0 0% 95%;
-      --card: 0 0% 10%;
-      --card-foreground: 0 0% 95%;
-      --popover: 0 0% 10%;
-      --popover-foreground: 0 0% 95%;
       --primary: 0 0% 95%;
       --primary-foreground: 0 0% 10%;
-      --secondary: 0 0% 14.9%;
-      --secondary-foreground: 0 0% 95%;
       --muted: 0 0% 14.9%;
       --muted-foreground: 0 0% 63.9%;
       --accent: 0 0% 14.9%;
-      --accent-foreground: 0 0% 95%;
       --destructive: 0 62.8% 30.6%;
-      --destructive-foreground: 0 0% 95%;
       --border: 0 0% 20%;
-      --input: 0 0% 20%;
       --ring: 0 0% 83.1%;
 
       --sidebar-background: 0 0% 12%;
@@ -219,14 +201,14 @@ public enum WebUIContent {
       color: hsl(var(--destructive));
     }
 
-    .sidebar-footer {
-      padding: 12px 14px;
-      border-top: 1px solid hsl(var(--sidebar-border));
+    .sidebar-empty {
+      padding: 12px 10px;
       font-size: 12px;
       color: hsl(var(--muted-foreground));
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    }
+
+    #sidebar:not(.collapsed) ~ #main #header-new-chat-btn {
+      display: none;
     }
 
     /* ── Main Chat Area (chat.tsx) ─────────────────────────────── */
@@ -338,11 +320,13 @@ public enum WebUIContent {
       width: 28px;
       height: 28px;
       border-radius: 50%;
+      border: 1px solid hsl(var(--border));
+      background-color: hsl(var(--muted));
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: hsl(var(--muted-foreground));
+      color: hsl(var(--foreground));
       margin-top: 2px;
     }
 
@@ -394,7 +378,6 @@ public enum WebUIContent {
       object-fit: cover;
       margin-bottom: 4px;
       display: block;
-      cursor: zoom-in;
     }
 
     /* Message Actions (Copy, TTS) */
@@ -477,15 +460,62 @@ public enum WebUIContent {
       color: hsl(var(--foreground));
     }
 
+    /* ── Empty State & Composer Dock ──────────────────────────── */
+    .composer-dock {
+      flex: 0 0 auto;
+      width: 100%;
+    }
+
+    #main.empty-state .messages-scroll {
+      display: none;
+    }
+
+    #main.empty-state .composer-dock {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px 0 56px;
+    }
+
+    .empty-greeting {
+      display: none;
+      text-align: center;
+      margin-bottom: 24px;
+      padding: 0 16px;
+    }
+
+    #main.empty-state .empty-greeting {
+      display: block;
+    }
+
+    .empty-greeting h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: hsl(var(--foreground));
+      margin-bottom: 6px;
+    }
+
+    .empty-greeting p {
+      font-size: 14px;
+      color: hsl(var(--muted-foreground));
+    }
+
     /* ── Suggested Actions (suggested-actions.tsx) ─────────────── */
     .suggested-actions-grid {
-      display: grid;
+      display: none;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       width: 100%;
       max-width: 48rem;
-      margin: 0 auto 16px;
+      margin: 16px auto 0;
       padding: 0 16px;
+    }
+
+    #main.empty-state .suggested-actions-grid {
+      display: grid;
     }
 
     .suggested-action-btn {
@@ -523,11 +553,7 @@ public enum WebUIContent {
       position: relative;
     }
 
-    .input-form-container.centered {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+    #main.empty-state .input-form-container {
       padding-bottom: 0;
     }
 
@@ -537,6 +563,7 @@ public enum WebUIContent {
       gap: 8px;
       overflow-x: auto;
       align-items: flex-end;
+      padding-top: 8px;
       margin-bottom: 8px;
     }
 
@@ -572,43 +599,44 @@ public enum WebUIContent {
       font-size: 11px;
     }
 
-    .input-relative-wrap {
-      position: relative;
+    .composer-box {
+      display: flex;
+      flex-direction: column;
       width: 100%;
-    }
-
-    /* Textarea — Exactly matching innovatorved/chatbot:
-       rounded-3xl text-base bg-muted pl-20 pr-24 py-3.5 border-2 border-border */
-    .multimodal-textarea {
-      width: 100%;
-      min-height: 52px;
-      max-height: calc(75dvh);
-      overflow-y: auto;
-      resize: none;
-      border-radius: 1.5rem; /* rounded-3xl */
-      font-size: 16px;
       background-color: hsl(var(--muted));
-      color: hsl(var(--foreground));
-      padding: 14px 96px 14px 80px; /* pl-20 pr-24 py-3.5 */
-      border: 2px solid hsl(var(--border));
-      outline: none;
-      font-family: inherit;
-      line-height: 1.5;
+      border: 1.5px solid hsl(var(--border));
+      border-radius: 1.25rem;
       transition: border-color 0.15s;
     }
-    .multimodal-textarea:focus {
+    .composer-box:focus-within {
       border-color: hsl(var(--ring));
     }
-    .multimodal-textarea.expanded-hero {
-      min-height: 120px;
+
+    .multimodal-textarea {
+      width: 100%;
+      min-height: 44px;
+      max-height: 220px;
+      overflow-y: auto;
+      resize: none;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: hsl(var(--foreground));
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.5;
+      padding: 14px 16px 6px;
     }
 
-    /* Left controls inside textarea: Attachment + Mic */
-    .input-left-controls {
-      position: absolute;
-      left: 8px;
-      top: 50%;
-      transform: translateY(-50%);
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px 10px;
+    }
+
+    .composer-toolbar-left,
+    .composer-toolbar-right {
       display: flex;
       align-items: center;
       gap: 4px;
@@ -636,17 +664,6 @@ public enum WebUIContent {
       color: hsl(var(--destructive));
       background-color: hsla(var(--destructive) / 0.15);
       animation: pulse 1.2s infinite;
-    }
-
-    /* Right controls inside textarea: Model selector + Send button */
-    .input-right-controls {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      display: flex;
-      align-items: center;
-      gap: 4px;
     }
 
     .send-button {
@@ -733,7 +750,7 @@ public enum WebUIContent {
   <aside id="sidebar">
     <div class="sidebar-header">
       <a href="/" class="sidebar-brand">
-        <span style="font-size: 16px; font-weight: 600; letter-spacing: -0.01em; padding-left: 2px;">Chatbot</span>
+        <span style="font-size: 16px; font-weight: 600; letter-spacing: -0.01em; padding-left: 2px;">SayItDev</span>
       </a>
       <button class="btn-new-chat" id="sidebar-new-chat-btn" title="New Chat">
         <!-- PlusIcon from icons.tsx -->
@@ -744,18 +761,10 @@ public enum WebUIContent {
     </div>
 
     <div class="sidebar-history" id="sidebar-history"></div>
-
-    <div class="sidebar-footer">
-      <div style="display:flex; align-items:center; gap:6px;">
-        <span class="status-dot" id="server-status-dot"></span>
-        <span style="font-weight:500;">Apple Intelligence</span>
-      </div>
-      <div>100% On-Device &bull; Local Neural Engine</div>
-    </div>
   </aside>
 
   <!-- Main Content (chat.tsx) -->
-  <main id="main">
+  <main id="main" class="empty-state">
     <!-- Chat Header (chat-header.tsx) -->
     <header class="chat-header">
       <!-- SidebarToggle button with MenuIcon -->
@@ -798,94 +807,108 @@ public enum WebUIContent {
       <div class="messages-wrap" id="messages-wrap"></div>
     </div>
 
-    <!-- Suggested Actions (suggested-actions.tsx) -->
-    <div class="suggested-actions-grid" id="suggested-actions-grid">
-      <button class="suggested-action-btn" onclick="useSuggestedAction('What are the advantages of using on-device AI?')">
-        <span class="suggested-action-title">What are the advantages</span>
-        <span class="suggested-action-label">of using on-device AI?</span>
-      </button>
-      <button class="suggested-action-btn" onclick="useSuggestedAction('Write a Swift actor that handles concurrent jobs with TaskGroup.')">
-        <span class="suggested-action-title">Write a Swift actor</span>
-        <span class="suggested-action-label">with TaskGroup strict concurrency</span>
-      </button>
-      <button class="suggested-action-btn" onclick="useSuggestedAction('Describe this image in detail and extract all visible text.')">
-        <span class="suggested-action-title">Vision and OCR analysis</span>
-        <span class="suggested-action-label">extract text or describe diagram</span>
-      </button>
-      <button class="suggested-action-btn" onclick="useSuggestedAction('Show 5 practical shell one-liners using jq and xargs.')">
-        <span class="suggested-action-title">UNIX pipelines</span>
-        <span class="suggested-action-label">using jq and shell scripts</span>
-      </button>
+    <div class="composer-dock" id="composer-dock">
+      <div class="empty-greeting" id="empty-greeting">
+        <h1>SayItDev</h1>
+        <p>100% on-device Apple Intelligence &bull; Text, voice &amp; vision</p>
+      </div>
+
+      <!-- Input Form (multimodal-input.tsx) -->
+      <form class="input-form-container" id="input-form-container" onsubmit="event.preventDefault(); submitChat();">
+        <!-- Attachments Preview -->
+        <div class="attachments-preview-row" id="attachments-preview-row" style="display:none;">
+          <div class="preview-attachment-chip">
+            <img id="attachment-img-preview" class="preview-attachment-img" src="" alt="preview" />
+            <button type="button" class="preview-attachment-del" id="attachment-del-btn" title="Remove attachment">&times;</button>
+          </div>
+        </div>
+
+        <div class="composer-box">
+          <input type="file" id="file-picker" accept="image/*" style="display:none;" />
+
+          <textarea
+            class="multimodal-textarea"
+            id="chat-input"
+            placeholder="Message SayItDev..."
+            rows="1"
+            autofocus
+          ></textarea>
+
+          <div class="composer-toolbar">
+            <div class="composer-toolbar-left">
+              <button type="button" class="icon-button" id="attach-btn" title="Attach image">
+                <!-- PaperclipIcon from icons.tsx -->
+                <svg height="18" viewBox="0 0 16 16" width="18" fill="currentColor" style="transform: rotate(-45deg);">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M10.8591 1.70735C10.3257 1.70735 9.81417 1.91925 9.437 2.29643L3.19455 8.53886C2.56246 9.17095 2.20735 10.0282 2.20735 10.9222C2.20735 11.8161 2.56246 12.6734 3.19455 13.3055C3.82665 13.9376 4.68395 14.2927 5.57786 14.2927C6.47178 14.2927 7.32908 13.9376 7.96117 13.3055L14.2036 7.06304L14.7038 6.56287L15.7041 7.56321L15.204 8.06337L8.96151 14.3058C8.06411 15.2032 6.84698 15.7074 5.57786 15.7074C4.30875 15.7074 3.09162 15.2032 2.19422 14.3058C1.29682 13.4084 0.792664 12.1913 0.792664 10.9222C0.792664 9.65305 1.29682 8.43592 2.19422 7.53852L8.43666 1.29609C9.07914 0.653606 9.95054 0.292664 10.8591 0.292664C11.7678 0.292664 12.6392 0.653606 13.2816 1.29609C13.9241 1.93857 14.2851 2.80997 14.2851 3.71857C14.2851 4.62718 13.9241 5.49858 13.2816 6.14106L13.2814 6.14133L7.0324 12.3835C7.03231 12.3836 7.03222 12.3837 7.03213 12.3838C6.64459 12.7712 6.11905 12.9888 5.57107 12.9888C5.02297 12.9888 4.49731 12.7711 4.10974 12.3835C3.72217 11.9959 3.50444 11.4703 3.50444 10.9222C3.50444 10.3741 3.72217 9.8484 4.10974 9.46084L4.11004 9.46054L9.877 3.70039L10.3775 3.20051L11.3772 4.20144L10.8767 4.70131L5.11008 10.4612C5.11005 10.4612 5.11003 10.4612 5.11 10.4613C4.98779 10.5835 4.91913 10.7493 4.91913 10.9222C4.91913 11.0951 4.98782 11.2609 5.11008 11.3832C5.23234 11.5054 5.39817 11.5741 5.57107 11.5741C5.74398 11.5741 5.9098 11.5054 6.03206 11.3832L6.03233 11.3829L12.2813 5.14072C12.2814 5.14063 12.2815 5.14054 12.2816 5.14045C12.6586 4.7633 12.8704 4.25185 12.8704 3.71857C12.8704 3.18516 12.6585 2.6736 12.2813 2.29643C11.9041 1.91925 11.3926 1.70735 10.8591 1.70735Z"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-button" id="mic-btn" title="Voice dictation">
+                <!-- Mic icon -->
+                <svg height="18" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+
+            <div class="composer-toolbar-right">
+              <button type="button" class="stop-button" id="stop-btn" title="Stop" style="display:none;">
+                <!-- StopIcon from icons.tsx -->
+                <svg height="16" viewBox="0 0 16 16" width="16" fill="currentColor">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M3 3H13V13H3V3Z"/>
+                </svg>
+              </button>
+              <button type="submit" class="send-button" id="send-btn" title="Send message" disabled>
+                <!-- ArrowUpIcon from icons.tsx -->
+                <svg height="16" viewBox="0 0 16 16" width="16" fill="currentColor">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M8.70711 1.39644C8.31659 1.00592 7.68342 1.00592 7.2929 1.39644L2.21968 6.46966L1.68935 6.99999L2.75001 8.06065L3.28034 7.53032L7.25001 3.56065V14.25V15H8.75001V14.25V3.56065L12.7197 7.53032L13.25 8.06065L14.3107 6.99999L13.7803 6.46966L8.70711 1.39644Z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Suggested Actions (suggested-actions.tsx) -->
+      <div class="suggested-actions-grid" id="suggested-actions-grid">
+        <button class="suggested-action-btn" onclick="useSuggestedAction('What are the advantages of using on-device AI?')">
+          <span class="suggested-action-title">What are the advantages</span>
+          <span class="suggested-action-label">of using on-device AI?</span>
+        </button>
+        <button class="suggested-action-btn" onclick="useSuggestedAction('Write a Swift actor that handles concurrent jobs with TaskGroup.')">
+          <span class="suggested-action-title">Write a Swift actor</span>
+          <span class="suggested-action-label">with TaskGroup strict concurrency</span>
+        </button>
+        <button class="suggested-action-btn" onclick="useSuggestedAction('Summarize the key differences between async/await and actors in Swift 6.')">
+          <span class="suggested-action-title">Explain Swift 6 concurrency</span>
+          <span class="suggested-action-label">async/await vs actors</span>
+        </button>
+        <button class="suggested-action-btn" onclick="useSuggestedAction('Show 5 practical shell one-liners using jq and xargs.')">
+          <span class="suggested-action-title">UNIX pipelines</span>
+          <span class="suggested-action-label">using jq and shell scripts</span>
+        </button>
+      </div>
     </div>
-
-    <!-- Input Form (multimodal-input.tsx) -->
-    <form class="input-form-container" id="input-form-container" onsubmit="event.preventDefault(); submitChat();">
-      <!-- Attachments Preview -->
-      <div class="attachments-preview-row" id="attachments-preview-row" style="display:none;">
-        <div class="preview-attachment-chip">
-          <img id="attachment-img-preview" class="preview-attachment-img" src="" alt="preview" />
-          <button type="button" class="preview-attachment-del" id="attachment-del-btn" title="Remove attachment">&times;</button>
-        </div>
-      </div>
-
-      <div class="input-relative-wrap">
-        <input type="file" id="file-picker" accept="image/*" style="display:none;" />
-        
-        <textarea
-          class="multimodal-textarea"
-          id="chat-input"
-          placeholder="Message Chatbot..."
-          rows="1"
-          autofocus
-        ></textarea>
-
-        <!-- Left Controls: Paperclip + Mic -->
-        <div class="input-left-controls">
-          <button type="button" class="icon-button" id="attach-btn" title="Attach image">
-            <!-- PaperclipIcon from icons.tsx -->
-            <svg height="18" viewBox="0 0 16 16" width="18" fill="currentColor" style="transform: rotate(-45deg);">
-              <path fill-rule="evenodd" clip-rule="evenodd" d="M10.8591 1.70735C10.3257 1.70735 9.81417 1.91925 9.437 2.29643L3.19455 8.53886C2.56246 9.17095 2.20735 10.0282 2.20735 10.9222C2.20735 11.8161 2.56246 12.6734 3.19455 13.3055C3.82665 13.9376 4.68395 14.2927 5.57786 14.2927C6.47178 14.2927 7.32908 13.9376 7.96117 13.3055L14.2036 7.06304L14.7038 6.56287L15.7041 7.56321L15.204 8.06337L8.96151 14.3058C8.06411 15.2032 6.84698 15.7074 5.57786 15.7074C4.30875 15.7074 3.09162 15.2032 2.19422 14.3058C1.29682 13.4084 0.792664 12.1913 0.792664 10.9222C0.792664 9.65305 1.29682 8.43592 2.19422 7.53852L8.43666 1.29609C9.07914 0.653606 9.95054 0.292664 10.8591 0.292664C11.7678 0.292664 12.6392 0.653606 13.2816 1.29609C13.9241 1.93857 14.2851 2.80997 14.2851 3.71857C14.2851 4.62718 13.9241 5.49858 13.2816 6.14106L13.2814 6.14133L7.0324 12.3835C7.03231 12.3836 7.03222 12.3837 7.03213 12.3838C6.64459 12.7712 6.11905 12.9888 5.57107 12.9888C5.02297 12.9888 4.49731 12.7711 4.10974 12.3835C3.72217 11.9959 3.50444 11.4703 3.50444 10.9222C3.50444 10.3741 3.72217 9.8484 4.10974 9.46084L4.11004 9.46054L9.877 3.70039L10.3775 3.20051L11.3772 4.20144L10.8767 4.70131L5.11008 10.4612C5.11005 10.4612 5.11003 10.4612 5.11 10.4613C4.98779 10.5835 4.91913 10.7493 4.91913 10.9222C4.91913 11.0951 4.98782 11.2609 5.11008 11.3832C5.23234 11.5054 5.39817 11.5741 5.57107 11.5741C5.74398 11.5741 5.9098 11.5054 6.03206 11.3832L6.03233 11.3829L12.2813 5.14072C12.2814 5.14063 12.2815 5.14054 12.2816 5.14045C12.6586 4.7633 12.8704 4.25185 12.8704 3.71857C12.8704 3.18516 12.6585 2.6736 12.2813 2.29643C11.9041 1.91925 11.3926 1.70735 10.8591 1.70735Z"/>
-            </svg>
-          </button>
-          <button type="button" class="icon-button" id="mic-btn" title="Voice dictation">
-            <!-- Mic icon -->
-            <svg height="18" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="23"></line>
-              <line x1="8" y1="23" x2="16" y2="23"></line>
-            </svg>
-          </button>
-        </div>
-
-        <!-- Right Controls: Send / Stop -->
-        <div class="input-right-controls">
-          <button type="button" class="stop-button" id="stop-btn" title="Stop" style="display:none;">
-            <!-- StopIcon from icons.tsx -->
-            <svg height="16" viewBox="0 0 16 16" width="16" fill="currentColor">
-              <path fill-rule="evenodd" clip-rule="evenodd" d="M3 3H13V13H3V3Z"/>
-            </svg>
-          </button>
-          <button type="submit" class="send-button" id="send-btn" title="Send message" disabled>
-            <!-- ArrowUpIcon from icons.tsx -->
-            <svg height="16" viewBox="0 0 16 16" width="16" fill="currentColor">
-              <path fill-rule="evenodd" clip-rule="evenodd" d="M8.70711 1.39644C8.31659 1.00592 7.68342 1.00592 7.2929 1.39644L2.21968 6.46966L1.68935 6.99999L2.75001 8.06065L3.28034 7.53032L7.25001 3.56065V14.25V15H8.75001V14.25V3.56065L12.7197 7.53032L13.25 8.06065L14.3107 6.99999L13.7803 6.46966L8.70711 1.39644Z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </form>
   </main>
 </div>
 
 <script>
   // ── State Management ──────────────────────────────────────────
-  let conversations = JSON.parse(localStorage.getItem('cb_convos') || '[]');
+  let conversations = [];
+  try {
+    conversations = JSON.parse(localStorage.getItem('cb_convos') || '[]')
+      .filter(c => c && Array.isArray(c.messages) && c.messages.length > 0);
+  } catch (_) {
+    conversations = [];
+  }
   let activeChatId = null;
   let currentAttachmentBase64 = null;
   let abortController = null;
 
   // DOM Elements
+  const mainEl = document.getElementById('main');
   const sidebar = document.getElementById('sidebar');
   const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
   const sidebarNewChatBtn = document.getElementById('sidebar-new-chat-btn');
@@ -893,8 +916,6 @@ public enum WebUIContent {
   const sidebarHistory = document.getElementById('sidebar-history');
   const messagesScroll = document.getElementById('messages-scroll');
   const messagesWrap = document.getElementById('messages-wrap');
-  const suggestedActionsGrid = document.getElementById('suggested-actions-grid');
-  const inputFormContainer = document.getElementById('input-form-container');
   const chatInput = document.getElementById('chat-input');
   const sendBtn = document.getElementById('send-btn');
   const stopBtn = document.getElementById('stop-btn');
@@ -905,7 +926,6 @@ public enum WebUIContent {
   const attachmentDelBtn = document.getElementById('attachment-del-btn');
   const micBtn = document.getElementById('mic-btn');
   const themeToggleBtn = document.getElementById('theme-toggle-btn');
-  const serverStatusDot = document.getElementById('server-status-dot');
   const headerStatusDot = document.getElementById('header-status-dot');
   const modelNameLabel = document.getElementById('model-name-label');
 
@@ -915,14 +935,14 @@ public enum WebUIContent {
       document.documentElement.classList.add('dark');
       document.documentElement.setAttribute('data-theme', 'dark');
       document.documentElement.style.colorScheme = 'dark';
-      localStorage.setItem('cb_theme', 'dark');
+      try { localStorage.setItem('cb_theme', 'dark'); } catch (_) {}
       themeToggleBtn.innerHTML = '<svg height="16" viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
       themeToggleBtn.title = 'Switch to light mode';
     } else {
       document.documentElement.classList.remove('dark');
       document.documentElement.setAttribute('data-theme', 'light');
       document.documentElement.style.colorScheme = 'light';
-      localStorage.setItem('cb_theme', 'light');
+      try { localStorage.setItem('cb_theme', 'light'); } catch (_) {}
       themeToggleBtn.innerHTML = '<svg height="16" viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
       themeToggleBtn.title = 'Switch to dark mode';
     }
@@ -951,15 +971,13 @@ public enum WebUIContent {
       const res = await fetch(`${apiBase}/health`, { signal: AbortSignal.timeout(3000) });
       if (res.ok) {
         const data = await res.json();
-        serverStatusDot.className = 'status-dot';
-        headerStatusDot.className = 'status-dot';
+        const isAvailable = data.model_available !== false;
+        headerStatusDot.className = isAvailable ? 'status-dot' : 'status-dot offline';
         modelNameLabel.textContent = data.model || 'FoundationModels';
       } else {
-        serverStatusDot.className = 'status-dot offline';
         headerStatusDot.className = 'status-dot offline';
       }
     } catch (_) {
-      serverStatusDot.className = 'status-dot offline';
       headerStatusDot.className = 'status-dot offline';
     }
   }
@@ -968,17 +986,26 @@ public enum WebUIContent {
 
   // ── History & Conversations ───────────────────────────────────
   function saveConversations() {
-    localStorage.setItem('cb_convos', JSON.stringify(conversations));
+    const nonEmpty = conversations.filter(c => c.messages && c.messages.length > 0);
+    try {
+      localStorage.setItem('cb_convos', JSON.stringify(nonEmpty));
+    } catch (_) {}
     renderSidebarHistory();
   }
 
   function renderSidebarHistory() {
     sidebarHistory.innerHTML = '';
-    if (conversations.length === 0) return;
+    if (conversations.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'sidebar-empty';
+      emptyEl.textContent = 'No conversations yet';
+      sidebarHistory.appendChild(emptyEl);
+      return;
+    }
 
     const titleEl = document.createElement('div');
     titleEl.className = 'history-group-title';
-    titleEl.textContent = 'Today';
+    titleEl.textContent = 'Conversations';
     sidebarHistory.appendChild(titleEl);
 
     conversations.forEach(c => {
@@ -998,18 +1025,23 @@ public enum WebUIContent {
   }
 
   function startNewChat() {
-    activeChatId = 'chat_' + Date.now();
-    const newChat = { id: activeChatId, title: 'New Chat', messages: [] };
-    conversations.unshift(newChat);
-    saveConversations();
-    loadChat(activeChatId);
+    activeChatId = null;
+    messagesWrap.innerHTML = '';
+    mainEl.classList.add('empty-state');
+    renderSidebarHistory();
+    chatInput.focus();
   }
 
   function deleteChat(id) {
     conversations = conversations.filter(c => c.id !== id);
     if (activeChatId === id) {
-      if (conversations.length > 0) loadChat(conversations[0].id);
-      else startNewChat();
+      if (conversations.length > 0) {
+        saveConversations();
+        loadChat(conversations[0].id);
+      } else {
+        saveConversations();
+        startNewChat();
+      }
     } else {
       saveConversations();
     }
@@ -1018,21 +1050,16 @@ public enum WebUIContent {
   function loadChat(id) {
     activeChatId = id;
     const conv = conversations.find(c => c.id === id);
-    if (!conv) return;
+    if (!conv || !conv.messages || conv.messages.length === 0) {
+      startNewChat();
+      return;
+    }
 
     messagesWrap.innerHTML = '';
-    const hasMessages = conv.messages && conv.messages.length > 0;
-
-    if (!hasMessages) {
-      suggestedActionsGrid.style.display = 'grid';
-      chatInput.classList.add('expanded-hero');
-    } else {
-      suggestedActionsGrid.style.display = 'none';
-      chatInput.classList.remove('expanded-hero');
-      conv.messages.forEach(m => {
-        appendMessageDOM(m.role, m.content, m.image, false);
-      });
-    }
+    mainEl.classList.remove('empty-state');
+    conv.messages.forEach(m => {
+      appendMessageDOM(m.role, m.content, m.image, false);
+    });
 
     renderSidebarHistory();
     messagesScroll.scrollTop = messagesScroll.scrollHeight;
@@ -1119,9 +1146,15 @@ public enum WebUIContent {
       audioChunks = [];
       mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+        stream.getTracks().forEach(t => t.stop());
+        const mimeType = mediaRecorder.mimeType || 'audio/webm';
+        const ext = mimeType.includes('mp4') ? 'm4a'
+          : mimeType.includes('ogg') ? 'ogg'
+          : mimeType.includes('wav') ? 'wav'
+          : 'webm';
+        const audioBlob = new Blob(audioChunks, { type: mimeType });
         const formData = new FormData();
-        formData.append('file', audioBlob, 'audio.wav');
+        formData.append('file', audioBlob, `audio.${ext}`);
         formData.append('model', 'whisper-1');
         try {
           const res = await fetch(`${apiBase}/v1/audio/transcriptions`, { method: 'POST', body: formData });
@@ -1132,8 +1165,13 @@ public enum WebUIContent {
               chatInput.dispatchEvent(new Event('input'));
               chatInput.focus();
             }
+          } else {
+            const err = await res.json().catch(() => ({}));
+            alert(`Transcription failed (${res.status}): ${err.error?.message || res.statusText}`);
           }
-        } catch (_) {}
+        } catch (err) {
+          alert(`Transcription error: ${err.message}`);
+        }
       };
       mediaRecorder.start();
       micBtn.classList.add('recording');
@@ -1147,12 +1185,18 @@ public enum WebUIContent {
     const text = chatInput.value.trim();
     if (!text && !currentAttachmentBase64) return;
 
-    if (!activeChatId) startNewChat();
-    const conv = conversations.find(c => c.id === activeChatId);
+    let conv = activeChatId ? conversations.find(c => c.id === activeChatId) : null;
+    if (!conv) {
+      activeChatId = 'chat_' + Date.now();
+      conv = {
+        id: activeChatId,
+        title: text ? (text.slice(0, 32) + (text.length > 32 ? '...' : '')) : 'Image chat',
+        messages: []
+      };
+      conversations.unshift(conv);
+    }
 
-    // Hide suggestions
-    suggestedActionsGrid.style.display = 'none';
-    chatInput.classList.remove('expanded-hero');
+    mainEl.classList.remove('empty-state');
 
     const sentImg = currentAttachmentBase64;
     appendMessageDOM('user', text, sentImg, true);
@@ -1221,6 +1265,17 @@ public enum WebUIContent {
       const decoder = new TextDecoder();
       let fullText = '';
       let buffer = '';
+      let rafId = null;
+
+      function scheduleRender() {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          renderMarkdown(contentEl, fullText);
+          contentEl.appendChild(cursor);
+          messagesScroll.scrollTop = messagesScroll.scrollHeight;
+        });
+      }
 
       while (true) {
         const { done, value } = await reader.read();
@@ -1236,30 +1291,27 @@ public enum WebUIContent {
             try {
               const json = JSON.parse(trimmed.slice(6));
               const delta = json.choices[0]?.delta?.content || '';
-              fullText += delta;
-              renderMarkdown(contentEl, fullText);
-              contentEl.appendChild(cursor);
-              messagesScroll.scrollTop = messagesScroll.scrollHeight;
+              if (delta) {
+                fullText += delta;
+                scheduleRender();
+              }
             } catch (_) {}
           }
         }
       }
 
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      renderMarkdown(contentEl, fullText);
       cursor.remove();
+      messagesScroll.scrollTop = messagesScroll.scrollHeight;
       conv.messages.push({ role: 'assistant', content: fullText });
       saveConversations();
 
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-      actionsEl.innerHTML = `
-        <span>${elapsed}s</span>
-        <span>&bull;</span>
-        <button class="action-btn" onclick="navigator.clipboard.writeText(decodeURIComponent('${encodeURIComponent(fullText)}')); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy',1500)">
-          Copy
-        </button>
-        <button class="action-btn" onclick="speakMessage(decodeURIComponent('${encodeURIComponent(fullText)}'))">
-          Listen
-        </button>
-      `;
+      renderMessageActions(actionsEl, fullText, elapsed);
 
     } catch (err) {
       cursor.remove();
@@ -1285,10 +1337,9 @@ public enum WebUIContent {
     if (role === 'assistant') {
       const avatar = document.createElement('div');
       avatar.className = 'bot-avatar';
-      // QuestionIcon from icons.tsx
       avatar.innerHTML = `
-        <svg height="18" viewBox="0 0 16 16" width="18" fill="currentColor">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM8.75 11C8.75 11.4142 8.41421 11.75 8 11.75C7.58579 11.75 7.25 11.4142 7.25 11C7.25 10.5858 7.58579 10.25 8 10.25C8.41421 10.25 8.75 10.5858 8.75 11ZM8 4C6.61929 4 5.5 5.11929 5.5 6.5H7C7 5.94772 7.44772 5.5 8 5.5C8.55228 5.5 9 5.94772 9 6.5C9 7.05228 8.55228 7.5 8 7.5C7.58579 7.5 7.25 7.83579 7.25 8.25V9.5H8.75V8.91421C9.88071 8.57871 10.75 7.53553 10.75 6.5C10.75 5.11929 9.63071 4 8 4Z"/>
+        <svg height="15" viewBox="0 0 24 24" width="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
         </svg>
       `;
       row.appendChild(avatar);
@@ -1318,14 +1369,7 @@ public enum WebUIContent {
       const actions = document.createElement('div');
       actions.className = 'message-actions';
       if (text) {
-        actions.innerHTML = `
-          <button class="action-btn" onclick="navigator.clipboard.writeText(decodeURIComponent('${encodeURIComponent(text)}')); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy',1500)">
-            Copy
-          </button>
-          <button class="action-btn" onclick="speakMessage(decodeURIComponent('${encodeURIComponent(text)}'))">
-            Listen
-          </button>
-        `;
+        renderMessageActions(actions, text, null);
       }
       col.appendChild(actions);
     }
@@ -1337,14 +1381,45 @@ public enum WebUIContent {
     return row;
   }
 
+  function renderMessageActions(actionsEl, text, elapsed) {
+    actionsEl.innerHTML = '';
+    if (elapsed !== null && elapsed !== undefined) {
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = `${elapsed}s`;
+      const dotSpan = document.createElement('span');
+      dotSpan.innerHTML = '&bull;';
+      actionsEl.appendChild(timeSpan);
+      actionsEl.appendChild(dotSpan);
+    }
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'action-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(text);
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+    });
+    const listenBtn = document.createElement('button');
+    listenBtn.className = 'action-btn';
+    listenBtn.textContent = 'Listen';
+    listenBtn.addEventListener('click', () => speakMessage(text));
+    actionsEl.appendChild(copyBtn);
+    actionsEl.appendChild(listenBtn);
+  }
+
   // ── Markdown Parser ──────────────────────────────────────────
   function renderMarkdown(container, md) {
     if (!md) { container.innerHTML = ''; return; }
 
-    let html = md.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (match, lang, code) => {
+    const codeBlocks = [];
+    let text = md.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (match, lang, code) => {
+      const idx = codeBlocks.length;
       const cleanCode = code.trim();
-      return `<pre><button class="code-copy-btn" onclick="navigator.clipboard.writeText(this.nextElementSibling.innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy',1500)">Copy</button><code>${escapeHtml(cleanCode)}</code></pre>`;
+      codeBlocks.push(`<pre><button class="code-copy-btn" onclick="navigator.clipboard.writeText(this.nextElementSibling.innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy',1500)">Copy</button><code>${escapeHtml(cleanCode)}</code></pre>`);
+      return `\u0000CODEBLOCK_${idx}\u0000`;
     });
+
+    let html = escapeHtml(text);
 
     html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
     html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
@@ -1352,10 +1427,17 @@ public enum WebUIContent {
     html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-    html = html.replace(/^\s*[-*]\s+(.*)$/gim, '<li>$1</li>');
-    html = html.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
-    html = html.replace(/\n\n/g, '<p></p>');
+    html = html.replace(/(?:^\s*[-*]\s+.*$(?:\n|$))+/gim, (block) => {
+      const items = block.trim().split('\n').map(line =>
+        '<li>' + line.replace(/^\s*[-*]\s+/, '') + '</li>'
+      ).join('');
+      return `<ul>${items}</ul>\n`;
+    });
+    html = html.replace(/\n\n+/g, '<p></p>');
+    html = html.replace(/(<\/(?:ul|h1|h2|h3|p)>)\n/g, '$1');
     html = html.replace(/\n/g, '<br>');
+
+    html = html.replace(/\u0000CODEBLOCK_(\d+)\u0000/g, (_, idx) => codeBlocks[Number(idx)]);
 
     container.innerHTML = html;
   }
@@ -1374,7 +1456,10 @@ public enum WebUIContent {
       });
       if (res.ok) {
         const blob = await res.blob();
-        const audio = new Audio(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = () => URL.revokeObjectURL(url);
+        audio.onerror = () => URL.revokeObjectURL(url);
         audio.play();
         return;
       }

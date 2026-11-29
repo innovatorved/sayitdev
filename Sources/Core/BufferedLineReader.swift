@@ -19,8 +19,12 @@ public final class BufferedLineReader: Sendable {
         var leftover = Data()
     }
 
+    /// Default cap on a single incoming MCP JSON-RPC line (10 MiB).
+    public static let defaultMaxLineBytes = 10 * 1024 * 1024
+
     private let fd: Int32
     private let bufferSize: Int
+    private let maxLineBytes: Int
     private let state = OSAllocatedUnfairLock<State>(initialState: State())
 
     /// Creates a reader for a newline-delimited byte stream.
@@ -28,9 +32,11 @@ public final class BufferedLineReader: Sendable {
     /// - Parameters:
     ///   - fileDescriptor: The file descriptor to read from.
     ///   - bufferSize: The chunk size to use for each low-level read.
-    public init(fileDescriptor: Int32, bufferSize: Int = 4096) {
+    ///   - maxLineBytes: Maximum line length before throwing to prevent OOM.
+    public init(fileDescriptor: Int32, bufferSize: Int = 4096, maxLineBytes: Int = BufferedLineReader.defaultMaxLineBytes) {
         self.fd = fileDescriptor
         self.bufferSize = bufferSize
+        self.maxLineBytes = maxLineBytes
     }
 
     /// Read one newline-delimited line from the file descriptor.
@@ -48,6 +54,9 @@ public final class BufferedLineReader: Sendable {
             if let newlineIndex = state.leftover.firstIndex(of: UInt8(ascii: "\n")) {
                 lineBuffer.append(state.leftover[state.leftover.startIndex..<newlineIndex])
                 state.leftover = Data(state.leftover[(newlineIndex + 1)...])
+                if lineBuffer.count > maxLineBytes {
+                    throw MCPError.processError("MCP response line exceeded \(maxLineBytes) byte limit")
+                }
                 // A blank (or undecodable) line crossing the leftover path must
                 // fail the same way a freshly-read blank line does (see the guard
                 // below). Falling through to poll() instead would block on I/O
@@ -107,9 +116,15 @@ public final class BufferedLineReader: Sendable {
                     if afterNewline < bytes.endIndex {
                         state.leftover = Data(bytes[afterNewline...])
                     }
+                    if lineBuffer.count > maxLineBytes {
+                        throw MCPError.processError("MCP response line exceeded \(maxLineBytes) byte limit")
+                    }
                     break
                 }
                 lineBuffer.append(contentsOf: bytes)
+                if lineBuffer.count > maxLineBytes {
+                    throw MCPError.processError("MCP response line exceeded \(maxLineBytes) byte limit")
+                }
             }
 
             guard let line = String(data: lineBuffer, encoding: .utf8), !line.isEmpty else {

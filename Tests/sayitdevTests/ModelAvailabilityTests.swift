@@ -79,9 +79,9 @@ func runModelAvailabilityTests() {
         try assertTrue(r.contains("M1"))
     }
 
-    test("remediation for .deviceNotEligible explains it is not an dev limitation") {
+    test("remediation for .deviceNotEligible explains it is not a dev limitation") {
         let r = ModelAvailability.deviceNotEligible.remediation
-        try assertTrue(r.contains("not an dev limitation"))
+        try assertTrue(r.contains("not a dev limitation"))
     }
 
     test("remediation for .modelNotReady mentions download") {

@@ -8,7 +8,6 @@ import Foundation
 public enum AudioOutputFormat: String, Sendable, Equatable {
     case wav
     case pcm
-    case aac
 
     public static func parse(_ raw: String) -> AudioOutputFormat? {
         AudioOutputFormat(rawValue: raw.lowercased())
@@ -23,6 +22,7 @@ public struct VoiceConfig: Sendable, Equatable {
     public var inputDeviceUID: String?
     public var voiceName: String?
     public var locale: Locale
+    /// OpenAI / CLI speed multiplier (`0.25...4.0`, where `1.0` is normal).
     public var rate: Float?
     public var audioFormat: AudioOutputFormat
     public var timestamps: Bool
@@ -43,29 +43,35 @@ public struct VoiceConfig: Sendable, Equatable {
         self.timestamps = timestamps
     }
 
-    /// Merge CLI flags with environment defaults (flags win when set in parse).
-    public static func resolve(from args: CLIArguments, env: [String: String]) -> VoiceConfig {
-        var cfg = VoiceConfig()
-        if let uid = args.inputDeviceUID ?? env["DEV_AUDIO_INPUT"].flatMap({ $0.isEmpty ? nil : $0 }) {
-            cfg.inputDeviceUID = uid
+    /// Resolve voice config from already-parsed `CLIArguments` (which already
+    /// merges `DEV_*` env defaults with CLI flag overrides).
+    public static func resolve(from args: CLIArguments) -> VoiceConfig {
+        VoiceConfig(
+            inputDeviceUID: args.inputDeviceUID,
+            voiceName: args.voiceName,
+            locale: args.localeID.map(Locale.init(identifier:)) ?? defaultLocale,
+            rate: args.ttsRate,
+            audioFormat: args.audioFormat ?? .wav,
+            timestamps: args.timestamps
+        )
+    }
+
+    /// Map an OpenAI/CLI speed multiplier (`0.25...4.0`, `1.0` = normal) onto
+    /// `AVSpeechUtterance`'s rate scale (`minRate...defaultRate...maxRate`,
+    /// typically `0.0...0.5...1.0` on macOS).
+    public static func avSpeechRate(
+        forSpeed speed: Float,
+        minRate: Float = 0.0,
+        defaultRate: Float = 0.5,
+        maxRate: Float = 1.0
+    ) -> Float {
+        let clamped = min(4.0, max(0.25, speed))
+        let mapped: Float
+        if clamped <= 1.0 {
+            mapped = minRate + (defaultRate - minRate) * clamped
+        } else {
+            mapped = defaultRate + (maxRate - defaultRate) * ((clamped - 1.0) / 3.0)
         }
-        if let voice = args.voiceName ?? env["DEV_TTS_VOICE"].flatMap({ $0.isEmpty ? nil : $0 }) {
-            cfg.voiceName = voice
-        }
-        if let loc = args.localeID ?? env["DEV_STT_LOCALE"].flatMap({ $0.isEmpty ? nil : $0 }) {
-            cfg.locale = Locale(identifier: loc)
-        }
-        if let r = args.ttsRate {
-            cfg.rate = r
-        } else if let raw = env["DEV_TTS_RATE"], let d = Double(raw), d > 0 {
-            cfg.rate = Float(d)
-        }
-        if let fmt = args.audioFormat {
-            cfg.audioFormat = fmt
-        } else if let raw = env["DEV_TTS_FORMAT"], let f = AudioOutputFormat.parse(raw) {
-            cfg.audioFormat = f
-        }
-        cfg.timestamps = args.timestamps
-        return cfg
+        return min(maxRate, max(minRate, mapped))
     }
 }

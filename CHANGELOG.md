@@ -7,12 +7,30 @@ and this project adheres to [https://semver.org/](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Redesigned embedded Web UI (`dev --ui`) with centered SayItDev empty state, bottom composer toolbar, deduplicated chrome and status indicator, clean sidebar history (persisted on first message), SayItDev branding, inline SVG favicon, safe event listeners, XSS-safe single-spaced markdown rendering, and proper microphone/audio cleanup.
+- Improved on-device voice & speech pipeline: OpenAI speed-to-`AVSpeechUtterance` rate mapping, real raw PCM output for `response_format: "pcm"`, removed unsupported `aac` format, `SpeechAnalyzer`-first file transcription for `--timestamps`/`verbose_json`/`srt`/`vtt`, CoreAudio `--input-device` routing, and thread-safe per-call TTS synthesis.
+- Hardened HTTP image resolution (blocked `file://`/local paths over HTTP, SSRF host checks, no redirects, 20 MiB cap, temp-file cleanup), fixed `MultipartFormData` trailing `--` parsing, added `BufferedLineReader` max-line cap, fixed `permissive` propagation, deduplicated server handlers, and updated `--update` to target `innovatorved/tap/dev`.
+- Cleaned up repository: deleted leftover `apfel` test suites, completions, man page, launchd plists, unused screenshots, `ui/index.html` duplicate, upstream `nixpkgs`/`dist-watch`/`.claude/routines` automation, historical planning docs, and dead `Makefile` `update-readme` target; refreshed `CLAUDE.md` and `SECURITY.md`.
+
+## [1.2.0] - 2026-09-26
+
+### Changed
+
+- Updated embedded Web UI to match `innovatorved/chatbot` layout, styling, and light/dark theme switching with polished sidebar branding and streamlined Copy/Listen actions.
+
+## [1.1.0] - 2026-09-26
+
 ### Added
 
-- `dev --ui` command line flag to start the server with CORS enabled and automatically launch the web chat and vision UI in the default browser.
-- Web chat, vision, and audio interface based on innovatorved/chatbot (shadcn/ui + Tailwind design tokens, Vercel AI Chatbot layout, multimodal attachments, responsive sidebar history, and audio playback).
-- Fixed light/dark mode theme switching with instant color-scheme update and dynamic toggle icon.
-- Polished sidebar branding and streamlined Copy/Listen action buttons.
+- `dev --ui` CLI flag to start the HTTP server with CORS enabled and launch the embedded web chat, vision, and audio UI in the default browser.
+- Embedded web chat and vision UI served at `/` and `/ui`.
+
+### Fixed
+
+- Triggered CI workflow on tags only and handled fresh releases without previous tags in `scripts/publish-release.sh` and `.github/workflows/release.yml`.
+- Increased file extraction integration test timeout under parallel `pytest-xdist` load.
 
 ## [1.0.0] - 2026-09-25
 

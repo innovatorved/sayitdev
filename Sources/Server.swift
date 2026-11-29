@@ -137,18 +137,22 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
         )))
     }
 
-    // Chat completions (with logging, retry, concurrency)
-    router.post("/v1/chat/completions") { request, context -> Response in
+    // Chat completions & Responses API share one semaphore + logging wrapper.
+    @Sendable
+    func runQueuedInference(
+        path: String,
+        idPrefix: String,
+        handler: @Sendable () async throws -> (response: Response, trace: ChatRequestTrace)
+    ) async throws -> Response {
         let start = Date()
-        let requestId = "chatcmpl-\(UUID().uuidString.prefix(12).lowercased())"
+        let requestId = "\(idPrefix)-\(UUID().uuidString.prefix(12).lowercased())"
 
-        // Acquire semaphore (concurrency limit)
         do {
             try await serverState.semaphore.wait(timeout: .seconds(30))
         } catch {
             let log = RequestLog(
                 id: requestId, timestamp: ISO8601DateFormatter().string(from: Date()),
-                method: "POST", path: "/v1/chat/completions", status: 429,
+                method: "POST", path: path, status: 429,
                 duration_ms: Int(Date().timeIntervalSince(start) * 1000),
                 stream: false, estimated_tokens: nil,
                 error: "Too many concurrent requests", request_body: nil, response_body: nil, events: ["semaphore timeout"]
@@ -159,31 +163,26 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
 
         await serverState.logStore.requestStarted()
 
-        // Handle the request — explicit do/catch to guarantee cleanup
         let result: (response: Response, trace: ChatRequestTrace)
         do {
-            result = try await handleChatCompletion(request, context: context)
+            result = try await handler()
         } catch {
             await serverState.semaphore.signal()
             await serverState.logStore.requestFinished()
             throw error
         }
-        // Release the permit + active_requests for every response that does
-        // not own its cleanup. Only live SSE AsyncStream responses set
-        // ownsCleanup (they release in onTermination); keying this on
-        // trace.stream leaked one permit per early-failing streaming
-        // request until the server was wedged (#213).
+        // Only live SSE AsyncStream responses set ownsCleanup (they release in
+        // onTermination); every other response releases its permit here (#213).
         if !result.trace.ownsCleanup {
             await serverState.semaphore.signal()
             await serverState.logStore.requestFinished()
         }
 
-        // Log it
         let durationMs = Int(Date().timeIntervalSince(start) * 1000)
         let log = RequestLog(
             id: requestId,
             timestamp: ISO8601DateFormatter().string(from: start),
-            method: "POST", path: "/v1/chat/completions",
+            method: "POST", path: path,
             status: result.response.status == .ok ? 200 : result.response.status.code,
             duration_ms: durationMs,
             stream: result.trace.stream,
@@ -198,59 +197,17 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
         return result.response
     }
 
-    // Responses API (#365) - same logging/concurrency wrapper as chat.
+    router.post("/v1/chat/completions") { request, context -> Response in
+        try await runQueuedInference(path: "/v1/chat/completions", idPrefix: "chatcmpl") {
+            try await handleChatCompletion(request, context: context)
+        }
+    }
+
+    // Responses API (#365)
     router.post("/v1/responses") { request, context -> Response in
-        let start = Date()
-        let requestId = "resp-\(UUID().uuidString.prefix(12).lowercased())"
-
-        do {
-            try await serverState.semaphore.wait(timeout: .seconds(30))
-        } catch {
-            let log = RequestLog(
-                id: requestId, timestamp: ISO8601DateFormatter().string(from: Date()),
-                method: "POST", path: "/v1/responses", status: 429,
-                duration_ms: Int(Date().timeIntervalSince(start) * 1000),
-                stream: false, estimated_tokens: nil,
-                error: "Too many concurrent requests", request_body: nil, response_body: nil, events: ["semaphore timeout"]
-            )
-            await serverState.logStore.append(log)
-            return openAIError(status: .tooManyRequests, message: "Server at max concurrent capacity (\(config.maxConcurrent)). Try again later or increase with --max-concurrent.", type: "rate_limit_error")
+        try await runQueuedInference(path: "/v1/responses", idPrefix: "resp") {
+            try await handleResponses(request, context: context)
         }
-
-        await serverState.logStore.requestStarted()
-
-        let result: (response: Response, trace: ChatRequestTrace)
-        do {
-            result = try await handleResponses(request, context: context)
-        } catch {
-            await serverState.semaphore.signal()
-            await serverState.logStore.requestFinished()
-            throw error
-        }
-        // Same permit rule as chat completions (#213): only live SSE streams
-        // own their cleanup via onTermination.
-        if !result.trace.ownsCleanup {
-            await serverState.semaphore.signal()
-            await serverState.logStore.requestFinished()
-        }
-
-        let durationMs = Int(Date().timeIntervalSince(start) * 1000)
-        let log = RequestLog(
-            id: requestId,
-            timestamp: ISO8601DateFormatter().string(from: start),
-            method: "POST", path: "/v1/responses",
-            status: result.response.status == .ok ? 200 : result.response.status.code,
-            duration_ms: durationMs,
-            stream: result.trace.stream,
-            estimated_tokens: result.trace.estimatedTokens,
-            error: result.trace.error,
-            request_body: result.trace.requestBody,
-            response_body: result.trace.responseBody,
-            events: result.trace.events
-        )
-        await serverState.logStore.append(log)
-
-        return result.response
     }
 
     // Logs query
@@ -312,11 +269,9 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
             return openAIError(status: .tooManyRequests, message: "Server at max concurrent capacity (\(config.maxConcurrent)).", type: "rate_limit_error")
         }
         await serverState.logStore.requestStarted()
-        defer {
-            Task { await serverState.semaphore.signal(); await serverState.logStore.requestFinished() }
-        }
+        let response: Response
         do {
-            return try await handleAudioSpeech(request, voiceConfig: defaultVoiceConfig)
+            response = try await handleAudioSpeech(request, voiceConfig: defaultVoiceConfig)
         } catch {
             let log = RequestLog(
                 id: requestId, timestamp: ISO8601DateFormatter().string(from: Date()),
@@ -326,8 +281,11 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
                 error: String(describing: error), request_body: nil, response_body: nil, events: []
             )
             await serverState.logStore.append(log)
-            return openAIError(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
+            response = openAIError(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
         }
+        await serverState.semaphore.signal()
+        await serverState.logStore.requestFinished()
+        return response
     }
 
     router.post("/v1/audio/transcriptions") { request, _ -> Response in
@@ -337,14 +295,15 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
             return openAIError(status: .tooManyRequests, message: "Server at max concurrent capacity (\(config.maxConcurrent)).", type: "rate_limit_error")
         }
         await serverState.logStore.requestStarted()
-        defer {
-            Task { await serverState.semaphore.signal(); await serverState.logStore.requestFinished() }
-        }
+        let response: Response
         do {
-            return try await handleAudioTranscription(request, voiceConfig: defaultVoiceConfig)
+            response = try await handleAudioTranscription(request, voiceConfig: defaultVoiceConfig)
         } catch {
-            return openAIError(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
+            response = openAIError(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
         }
+        await serverState.semaphore.signal()
+        await serverState.logStore.requestFinished()
+        return response
     }
 
     router.get("/v1/audio/voices") { _, _ -> Response in
@@ -400,6 +359,7 @@ func startServer(config: ServerConfig, mcpManager: MCPManager? = nil, voiceConfi
     printStderr(styledErr("Endpoints:", .yellow, .bold))
     printStderr("  GET  http://\(config.host):\(config.port)/ (Web UI)")
     printStderr("  POST http://\(config.host):\(config.port)/v1/chat/completions")
+    printStderr("  POST http://\(config.host):\(config.port)/v1/responses")
     printStderr("  POST http://\(config.host):\(config.port)/v1/audio/speech")
     printStderr("  POST http://\(config.host):\(config.port)/v1/audio/transcriptions")
     printStderr("  GET  http://\(config.host):\(config.port)/v1/audio/voices")

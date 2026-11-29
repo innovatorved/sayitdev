@@ -122,7 +122,7 @@ public enum ShellCompletions {
             CompletionFlag(["--voice-name"], .generic, "TTS voice id or personal"),
             CompletionFlag(["--locale"], .generic, "STT locale"),
             CompletionFlag(["--rate"], .generic, "TTS speaking rate"),
-            CompletionFlag(["--audio-format"], .values(["wav", "pcm", "aac"]), "TTS output format"),
+            CompletionFlag(["--audio-format"], .values(["wav", "pcm"]), "TTS output format"),
             CompletionFlag(["--timestamps"], .none, "Include timing in transcriptions"),
         ]
     }

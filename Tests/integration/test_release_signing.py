@@ -26,7 +26,7 @@ PUBLISH = (ROOT / "scripts" / "publish-release.sh").read_text()
 VERIFY = (ROOT / "scripts" / "post-release-verify.sh").read_text()
 CLAUDE = (ROOT / "CLAUDE.md").read_text() if (ROOT / "CLAUDE.md").exists() else ""
 
-TEAM_ID = "7D2YX5DQ6M"
+TEAM_ID = "CB844J86FG"
 IDENTITY = f"Developer ID Application: Ved Gupta ({TEAM_ID})"
 
 

@@ -1,6 +1,6 @@
 # CLI Reference
 
-`dev` has seven primary modes: single prompt, `--stream`, `--chat`, `--serve`, and the SayItDev voice modes `--speak`, `--listen`, and `--agent`. This page is the full flag, exit-code, and environment reference for the installed CLI.
+`dev` has seven primary modes: single prompt, `--stream`, `--chat`, `--serve`, and the SayItDev voice modes `--speak`, `--listen`, and `--transcribe`. This page is the full flag, exit-code, and environment reference for the installed CLI.
 
 ## Modes
 
@@ -12,12 +12,13 @@ MODES
   dev --serve                           Start OpenAI-compatible server
   dev --speak [text]                    Text-to-speech (stdin or argument)
   dev --listen                          Speech-to-text from default microphone
-  dev --agent                           Voice agent: listen → LLM → speak
+  dev --transcribe <file>               Speech-to-text from an audio file
   dev --benchmark                       Run internal performance benchmarks
   dev --count-tokens <prompt>           Preflight token count (no inference)
 
 INPUT
   dev -f, --file <path> <prompt>        Attach file content (repeatable)
+  dev -i, --image <path> <prompt>       Attach image for on-device vision (repeatable)
   dev -s, --system <text> <prompt>      Set system prompt
   dev --system-file <path> <prompt>     Read system prompt from file
   dev --mcp <path|url> <prompt>         Attach local or remote MCP tool server (repeatable)
@@ -63,12 +64,12 @@ SERVER (--serve)
   --footgun                               Disable all protections
   --max-concurrent <n>                    Max concurrent requests (default: 5)
 
-VOICE (--speak, --listen, --agent)
+VOICE (--speak, --listen, --transcribe)
   --input-device <uid>                    Microphone device UID [DEV_AUDIO_INPUT]
   --voice-name <name>                     TTS voice id or personal [DEV_TTS_VOICE]
   --locale <id>                           STT/TTS locale [DEV_STT_LOCALE, default en-US]
   --rate <n>                              TTS speaking rate [DEV_TTS_RATE]
-  --audio-format <fmt>                    TTS output format: wav, pcm, aac [DEV_TTS_FORMAT]
+  --audio-format <fmt>                    TTS output format: wav, pcm [DEV_TTS_FORMAT]
   --timestamps                            Include timing in transcriptions
 
 META
@@ -89,6 +90,10 @@ SUBCOMMANDS
 # -f, --file - attach file content to prompt (repeatable)
 dev -f main.swift "Explain this code"
 dev -f before.txt -f after.txt "What changed?"
+
+# -i, --image - attach image for on-device vision (repeatable)
+dev -i screenshot.png "Describe what is in this image"
+dev --image photo.jpg "Extract any visible text"
 
 # -s, --system - set a system prompt
 dev -s "You are a pirate" "What is recursion?"
@@ -211,11 +216,11 @@ dev --help
 dev demos ./dev-demos
 dev --demos ./dev-demos
 
-# --speak, --listen, --agent (SayItDev voice modes)
+# --speak, --listen, --transcribe (SayItDev voice modes)
 dev --speak "Hello from SayItDev"
 echo "Read this aloud" | dev --speak
 dev --listen
-dev --agent
+dev --transcribe recording.wav
 dev --speak "Hi" --voice-name personal --rate 1.1
 dev --listen --locale en-US
 dev --listen --input-device <uid> --timestamps
@@ -284,6 +289,6 @@ dev completions fish > ~/.config/fish/completions/dev.fish
 | `DEV_TTS_VOICE` | Default TTS voice id or `personal` |
 | `DEV_STT_LOCALE` | Default STT locale (e.g. `en-US`) |
 | `DEV_TTS_RATE` | Default speaking rate (0.25–4.0) |
-| `DEV_TTS_FORMAT` | Default server TTS format: `wav`, `pcm`, or `aac` |
+| `DEV_TTS_FORMAT` | Default server TTS format: `wav` or `pcm` |
 | `DEV_AUDIO_INPUT` | Default microphone device UID |
 | `NO_COLOR` | Disable colors ([https://no-color.org](https://no-color.org)) |

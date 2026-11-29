@@ -5,29 +5,39 @@
 @preconcurrency import AVFAudio
 import Foundation
 import SayItDevCLI
+import os
 
 private final class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-    var onFinish: (() -> Void)?
+    private let lock = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+
+    init(onFinish: @escaping @Sendable () -> Void) {
+        super.init()
+        lock.withLock { $0 = onFinish }
+    }
+
+    private func fireOnce() {
+        let cb = lock.withLock { current -> (@Sendable () -> Void)? in
+            let copy = current
+            current = nil
+            return copy
+        }
+        cb?()
+    }
+
+    func cancel() {
+        lock.withLock { $0 = nil }
+    }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        onFinish?()
-        onFinish = nil
+        fireOnce()
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        onFinish?()
-        onFinish = nil
+        fireOnce()
     }
 }
 
 enum SpeechOutput {
-    private static let delegate = SpeechSynthesizerDelegate()
-    private nonisolated(unsafe) static var synthesizer: AVSpeechSynthesizer = {
-        let s = AVSpeechSynthesizer()
-        s.delegate = delegate
-        return s
-    }()
-
     @MainActor
     static func resolveVoice(config: VoiceConfig) async -> AVSpeechSynthesisVoice? {
         if config.voiceName?.lowercased() == "personal" {
@@ -52,7 +62,16 @@ enum SpeechOutput {
     static func makeUtterance(_ text: String, config: VoiceConfig, voice: AVSpeechSynthesisVoice?) -> AVSpeechUtterance {
         let u = AVSpeechUtterance(string: text)
         u.voice = voice
-        u.rate = config.rate ?? AVSpeechUtteranceDefaultSpeechRate
+        if let speed = config.rate {
+            u.rate = VoiceConfig.avSpeechRate(
+                forSpeed: speed,
+                minRate: AVSpeechUtteranceMinimumSpeechRate,
+                defaultRate: AVSpeechUtteranceDefaultSpeechRate,
+                maxRate: AVSpeechUtteranceMaximumSpeechRate
+            )
+        } else {
+            u.rate = AVSpeechUtteranceDefaultSpeechRate
+        }
         return u
     }
 
@@ -63,20 +82,23 @@ enum SpeechOutput {
         guard !trimmed.isEmpty else { return }
         let voice = await resolveVoice(config: config)
         let utterance = makeUtterance(trimmed, config: config, voice: voice)
-        if synthesizer.isSpeaking {
-            synthesizer.stopSpeaking(at: .immediate)
-        }
+        let synthesizer = AVSpeechSynthesizer()
 
         // CLI tools must pump RunLoop.main or AVSpeechSynthesizer never completes.
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            var finished = false
-            func finish() {
-                guard !finished else { return }
-                finished = true
-                delegate.onFinish = nil
-                cont.resume()
+            let finishedLock = OSAllocatedUnfairLock(initialState: false)
+            @Sendable func finish() {
+                let shouldResume = finishedLock.withLock { done -> Bool in
+                    guard !done else { return false }
+                    done = true
+                    return true
+                }
+                if shouldResume {
+                    cont.resume()
+                }
             }
-            delegate.onFinish = finish
+            let delegate = SpeechSynthesizerDelegate(onFinish: finish)
+            synthesizer.delegate = delegate
             synthesizer.speak(utterance)
 
             let rate = max(utterance.rate, 0.01)
@@ -85,7 +107,7 @@ enum SpeechOutput {
 
             var sawSpeaking = false
             var idleTicks = 0
-            while !finished && Date() < deadline {
+            while !finishedLock.withLock({ $0 }) && Date() < deadline {
                 RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
                 if synthesizer.isSpeaking {
                     sawSpeaking = true
@@ -97,6 +119,7 @@ enum SpeechOutput {
                     }
                 }
             }
+            delegate.cancel()
             finish()
         }
 
@@ -111,39 +134,78 @@ enum SpeechOutput {
         guard !trimmed.isEmpty else { throw SpeechOutputError.emptyInput }
         let voice = await resolveVoice(config: config)
         let utterance = makeUtterance(trimmed, config: config, voice: voice)
+        let synthesizer = AVSpeechSynthesizer()
+
         final class BufferBox: @unchecked Sendable {
-            var finished = false
-            var buffers: [AVAudioPCMBuffer] = []
+            private let lock = NSLock()
+            private var _finished = false
+            private var _buffers: [AVAudioPCMBuffer] = []
+
+            var isFinished: Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                return _finished
+            }
+
+            func append(_ buffer: AVAudioPCMBuffer) {
+                lock.lock()
+                _buffers.append(buffer)
+                lock.unlock()
+            }
+
+            func markFinished() {
+                lock.lock()
+                _finished = true
+                lock.unlock()
+            }
+
+            func snapshotBuffers() -> [AVAudioPCMBuffer] {
+                lock.lock()
+                defer { lock.unlock() }
+                return _buffers
+            }
         }
+
         let box = BufferBox()
         synthesizer.write(utterance) { buffer in
             if let pcm = buffer as? AVAudioPCMBuffer {
                 if pcm.frameLength > 0 {
-                    box.buffers.append(pcm)
+                    box.append(pcm)
                 } else {
-                    box.finished = true
+                    box.markFinished()
                 }
             } else {
-                box.finished = true
+                box.markFinished()
             }
         }
         let deadline = Date(timeIntervalSinceNow: 120)
-        while !box.finished && Date() < deadline {
+        while !box.isFinished && Date() < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
-        guard box.finished else { throw SpeechOutputError.renderFailed }
-        guard let first = box.buffers.first else { throw SpeechOutputError.renderFailed }
+        guard box.isFinished else { throw SpeechOutputError.renderFailed }
+        let buffers = box.snapshotBuffers()
+        guard let first = buffers.first else { throw SpeechOutputError.renderFailed }
         let format = first.format
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("sayitdev-tts-\(UUID().uuidString).\(config.audioFormat.rawValue)")
-        defer { try? FileManager.default.removeItem(at: tempURL) }
         switch config.audioFormat {
-        case .wav, .pcm:
+        case .wav:
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("sayitdev-tts-\(UUID().uuidString).wav")
+            defer { try? FileManager.default.removeItem(at: tempURL) }
             let file = try AVAudioFile(forWriting: tempURL, settings: format.settings)
-            for b in box.buffers { try file.write(from: b) }
-            return (try Data(contentsOf: tempURL), config.audioFormat == .wav ? "audio/wav" : "audio/pcm")
-        case .aac:
-            throw SpeechOutputError.unsupportedFormat("aac")
+            for b in buffers { try file.write(from: b) }
+            return (try Data(contentsOf: tempURL), "audio/wav")
+        case .pcm:
+            var pcmData = Data()
+            for b in buffers {
+                let abl = UnsafeMutableAudioBufferListPointer(b.mutableAudioBufferList)
+                for audioBuf in abl {
+                    if let mData = audioBuf.mData, audioBuf.mDataByteSize > 0 {
+                        pcmData.append(mData.assumingMemoryBound(to: UInt8.self), count: Int(audioBuf.mDataByteSize))
+                    }
+                }
+            }
+            guard !pcmData.isEmpty else { throw SpeechOutputError.renderFailed }
+            return (pcmData, "audio/pcm")
         }
     }
 
@@ -171,13 +233,11 @@ enum SpeechOutput {
 enum SpeechOutputError: Error, LocalizedError {
     case emptyInput
     case renderFailed
-    case unsupportedFormat(String)
 
     var errorDescription: String? {
         switch self {
         case .emptyInput: return "TTS input text is empty"
         case .renderFailed: return "Failed to render speech audio"
-        case .unsupportedFormat(let f): return "Unsupported audio format: \(f)"
         }
     }
 }

@@ -15,7 +15,7 @@ _dev() {
         --context-strategy)
             COMPREPLY=( $(compgen -W "newest-first oldest-first sliding-window summarize strict" -- "$cur") ); return 0 ;;
         --audio-format)
-            COMPREPLY=( $(compgen -W "wav pcm aac" -- "$cur") ); return 0 ;;
+            COMPREPLY=( $(compgen -W "wav pcm" -- "$cur") ); return 0 ;;
         --system-file|--mcp|-f|--file|-i|--image|--schema|--messages|--transcribe)
             COMPREPLY=( $(compgen -f -- "$cur") ); return 0 ;;
         --demos)

@@ -68,7 +68,7 @@ _dev() {
     '--voice-name[TTS voice id or personal]:value:' \
     '--locale[STT locale]:value:' \
     '--rate[TTS speaking rate]:value:' \
-    '--audio-format[TTS output format]:value:(wav pcm aac)' \
+    '--audio-format[TTS output format]:value:(wav pcm)' \
     '--timestamps[Include timing in transcriptions]' \
     '1:command:(completions)' \
     '*:file:_files'

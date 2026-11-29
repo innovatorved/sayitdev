@@ -44,7 +44,7 @@ case "$TYPE" in
     reset)
         [ -n "$RESET_VERSION" ] || fail "TYPE=reset requires VERSION=X.Y.Z (for example, make release TYPE=reset VERSION=1.0.0)"
         bash scripts/set-release-version.sh "$RESET_VERSION"
-        make generate-build-info update-readme
+        make generate-build-info
         make build
         ;;
     *) fail "unknown type: $TYPE (use patch, minor, major, or reset VERSION=X.Y.Z)" ;;
@@ -118,7 +118,7 @@ trap - EXIT
 # Signing and notarization run BEFORE the release commit/tag is pushed: they
 # only need the built binary, and a signing/notarization failure must abort
 # with zero published side effects (no stranded tag, no double version bump).
-# Default release signing identity: Developer ID Application: Ved Gupta (7D2YX5DQ6M)
+# Default release signing identity: Developer ID Application: Ved Gupta (CB844J86FG)
 # Override with DEV_CODESIGN_IDENTITY / DEV_NOTARY_TEAM_ID.
 # so the tarred binary is the signed one. Signing lives here (not in
 # package-release-asset) so plain `make build`/dev packaging never touches the
@@ -276,25 +276,10 @@ fi
 cd -
 rm -rf "$TAP_DIR"
 
-# --- Bump nixpkgs (non-fatal) ---
-# Runs locally so we can use the active gh CLI session for cross-org PR creation.
-# A failure here does NOT fail the release - the GitHub Release + tap are already done.
-step "Bump nixpkgs (non-fatal)"
-set +e
-./scripts/publish-nixpkgs-bump.sh --version "$version"
-bump_rc=$?
-set -e
-if [ "$bump_rc" -ne 0 ]; then
-    echo "WARN: nixpkgs bump failed (rc=$bump_rc). Release is still good."
-    echo "      Run manually: ./scripts/publish-nixpkgs-bump.sh --version $version"
-fi
-
 # --- Done ---
 step "Release v$version complete"
 echo ""
 echo "  GitHub Release: https://github.com/innovatorved/sayitdev/releases/tag/v$version"
-echo "  Homebrew tap:   updated"
-echo "  homebrew-core:  autobump will pick this up within ~24h"
-echo "  nixpkgs:        PR opened (or warning above)"
+echo "  Homebrew tap:   updated (innovatorved/homebrew-tap)"
 echo ""
 echo "  Verify: ./scripts/post-release-verify.sh $version"

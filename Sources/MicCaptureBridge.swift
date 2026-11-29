@@ -7,6 +7,8 @@
 @preconcurrency import Speech
 @preconcurrency import AVFAudio
 import AVFoundation
+import AudioToolbox
+import CoreAudio
 import Foundation
 import SayItDevCore
 import os
@@ -28,7 +30,6 @@ final class MicCaptureBridge: @unchecked Sendable {
         var shouldStop = false
         var stopReason: MicListenStopReason?
         var lastPartial = ""
-        var audioBufferCount = 0
     }
 
     private let stopLatch = TeardownLatch()
@@ -55,9 +56,6 @@ final class MicCaptureBridge: @unchecked Sendable {
             // exclusive under the same lock.
             let appended = acceptsAudio.withLock { accepting -> Bool in
                 guard accepting else { return false }
-                if buffer.frameLength > 0 {
-                    flagsLock.withLock { $0.audioBufferCount += 1 }
-                }
                 request.append(buffer)
                 return true
             }
@@ -104,10 +102,6 @@ final class MicCaptureBridge: @unchecked Sendable {
 
     var lastPartial: String {
         flagsLock.withLock { $0.lastPartial }
-    }
-
-    var hasReceivedAudio: Bool {
-        flagsLock.withLock { $0.audioBufferCount > 0 }
     }
 
     /// Returns `true` exactly once when this caller should tear down the mic graph.
@@ -161,6 +155,7 @@ final class MicCaptureSession {
     let request: SFSpeechAudioBufferRecognitionRequest
     let recognizer: SFSpeechRecognizer
     let bridge: MicCaptureBridge
+    let inputDeviceUID: String?
     var recognitionTask: SFSpeechRecognitionTask?
     /// Set when the recognizer delivered `.isFinal` (skip redundant `endAudio`).
     var endedNaturally = false
@@ -168,11 +163,12 @@ final class MicCaptureSession {
 
     private var input: AVAudioInputNode { engine.inputNode }
 
-    init(locale: Locale, listenConfig: MicListenConfig) throws {
+    init(locale: Locale, listenConfig: MicListenConfig, inputDeviceUID: String? = nil) throws {
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
             throw SpeechInputError.transcriptionFailed("Speech recognizer unavailable")
         }
         self.recognizer = recognizer
+        self.inputDeviceUID = inputDeviceUID
         request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         bridge = MicCaptureBridge(
@@ -182,21 +178,61 @@ final class MicCaptureSession {
         )
     }
 
-    func start() throws {
+    private func bindInputDeviceIfRequested() throws {
+        guard let uid = inputDeviceUID, !uid.isEmpty else { return }
+        guard let audioUnit = input.audioUnit else {
+            throw SpeechInputError.transcriptionFailed("Unable to access input AudioUnit for device \(uid)")
+        }
+        var deviceID = AudioDeviceID(0)
+        var dataSize = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var cfUID: CFString = uid as CFString
+        let translateStatus = withUnsafeMutablePointer(to: &cfUID) { uidPtr in
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject),
+                &address,
+                UInt32(MemoryLayout<CFString>.size),
+                uidPtr,
+                &dataSize,
+                &deviceID
+            )
+        }
+        guard translateStatus == noErr, deviceID != kAudioObjectUnknown else {
+            throw SpeechInputError.transcriptionFailed("No CoreAudio input device for UID: \(uid)")
+        }
+        let setStatus = AudioUnitSetProperty(
+            audioUnit,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &deviceID,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        )
+        guard setStatus == noErr else {
+            throw SpeechInputError.transcriptionFailed("Failed to select input device \(uid) (OSStatus \(setStatus))")
+        }
+        voiceDebug("selected input device uid=\(uid) id=\(deviceID)")
+    }
+
+    func start() async throws {
+        try bindInputDeviceIfRequested()
+
         // Wait briefly for the input to report a usable format before installing
         // the tap. A fresh engine after teardown, or a Bluetooth input mid
         // A2DP->HFP profile switch, can momentarily report a 0-channel/0-Hz
-        // format; installing a tap with that traps. When the format is already
-        // valid (the normal first-capture case) this loop does not run, so there
-        // is zero added latency on the working path. Never hard-fails on a slow
-        // warmup - the 8s initial-silence path handles a genuinely quiet mic.
+        // format; installing a tap with that traps. Uses Task.sleep so we never
+        // block MainActor.
         var format = input.outputFormat(forBus: 0)
         var waited = 0
         while !MicListenPolicy.isValidCaptureFormat(
             channelCount: format.channelCount,
             sampleRate: format.sampleRate
         ) && waited < 40 {
-            Thread.sleep(forTimeInterval: 0.05)
+            try await Task.sleep(for: .milliseconds(50))
             waited += 1
             format = input.outputFormat(forBus: 0)
         }
@@ -231,17 +267,16 @@ final class MicCaptureSession {
         voiceDebug("engine stopped")
     }
 
-    /// Synchronous settle so CoreAudio releases the input before the next capture.
-    func finishTeardown() {
+    /// Brief async settle so CoreAudio releases the input before the next capture.
+    func finishTeardown() async {
         recognitionTask = nil
-        Thread.sleep(forTimeInterval: 0.25)
+        try? await Task.sleep(for: .milliseconds(250))
         voiceDebug("teardown complete")
     }
 
     var lastPartial: String { bridge.lastPartial }
     var shouldStop: Bool { bridge.shouldStop }
     var stopReason: MicListenStopReason? { bridge.stopReason }
-    var hasReceivedAudio: Bool { bridge.hasReceivedAudio }
 
     func notePartial(_ text: String) {
         bridge.notePartial(text)

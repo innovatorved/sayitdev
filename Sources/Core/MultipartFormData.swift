@@ -34,12 +34,15 @@ package enum MultipartFormData {
         while searchStart < body.endIndex {
             guard let range = body.range(of: marker, in: searchStart..<body.endIndex) else { break }
             searchStart = range.upperBound
+            // Closing boundary: `--<boundary>--`
+            if body[searchStart..<min(searchStart + 2, body.endIndex)] == Data("--".utf8) {
+                break
+            }
             if body[searchStart..<min(searchStart + 2, body.endIndex)] == Data("\r\n".utf8) {
                 searchStart = body.index(searchStart, offsetBy: 2)
             }
             guard let next = body.range(of: marker, in: searchStart..<body.endIndex) else { break }
             let chunk = body[searchStart..<next.lowerBound]
-            if chunk == Data("--".utf8) || dataSuffixEquals(chunk, suffix: Data("--".utf8)) { break }
             if let part = parsePart(chunk) {
                 parts.append(part)
                 if parts.count > maxParts { throw MultipartFormDataError.tooManyParts }

@@ -95,9 +95,6 @@ if $FULL; then
     echo "[optional] dev --listen — speak now, then wait for transcript:"
     "$DEV" --listen || fail "--listen"
     pass "--listen"
-    echo ""
-    echo "[optional] dev --agent — voice Q&A loop (Ctrl-C to quit):"
-    echo "  Run manually: $DEV --agent"
 fi
 
 echo ""

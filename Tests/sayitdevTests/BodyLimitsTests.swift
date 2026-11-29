@@ -27,9 +27,9 @@ func runBodyLimitsTests() {
         try assertTrue(BodyLimits.defaultOutputReserveTokens > 0)
     }
 
-    test("defaultMaxResponseTokens is marked deprecated (vestigial stub kept for API stability)") {
+    test("defaultMaxResponseTokens is removed from BodyLimits") {
         let bodyLimitsSrc = (try? String(contentsOfFile: "Sources/Core/Chat/BodyLimits.swift", encoding: .utf8)) ?? ""
-        try assertTrue(bodyLimitsSrc.contains("@available(*, deprecated"),
-                       "BodyLimits.swift must keep defaultMaxResponseTokens as @available(*, deprecated) — symbol stays in the API surface for one release for stability")
+        try assertTrue(!bodyLimitsSrc.contains("defaultMaxResponseTokens"),
+                       "BodyLimits.swift should no longer define vestigial defaultMaxResponseTokens")
     }
 }

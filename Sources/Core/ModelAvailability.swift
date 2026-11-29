@@ -69,7 +69,7 @@ public enum ModelAvailability: Sendable, Equatable, Hashable, CustomStringConver
 
                 Apple Intelligence requires an Apple Silicon Mac (M1 or later).
                 Intel Macs are not supported - this is a hard Apple requirement,
-                not an dev limitation.
+                not a dev limitation.
 
                 Details: https://support.apple.com/en-us/121115
                 """

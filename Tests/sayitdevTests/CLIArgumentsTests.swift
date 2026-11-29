@@ -1261,6 +1261,26 @@ func runCLIArgumentsTests() {
         try assertTrue(args.timestamps)
     }
 
+    test("--rate without a value throws requires error") {
+        do {
+            _ = try CLIArguments.parse(["--speak", "--rate"])
+            try assertTrue(false, "expected --rate to require a value")
+        } catch let e as CLIParseError {
+            try assertTrue(e.message.contains("--rate"))
+            try assertTrue(e.message.contains("requires"))
+        }
+    }
+
+    test("--audio-format without a value throws requires error") {
+        do {
+            _ = try CLIArguments.parse(["--speak", "--audio-format"])
+            try assertTrue(false, "expected --audio-format to require a value")
+        } catch let e as CLIParseError {
+            try assertTrue(e.message.contains("--audio-format"))
+            try assertTrue(e.message.contains("requires"))
+        }
+    }
+
     test("voice env DEV_TTS_VOICE is applied") {
         let args = try CLIArguments.parse([], env: ["DEV_TTS_VOICE": "com.apple.voice.compact.en-US.Samantha"])
         try assertEqual(args.voiceName, "com.apple.voice.compact.en-US.Samantha")
@@ -1268,13 +1288,29 @@ func runCLIArgumentsTests() {
 
     test("VoiceConfig resolves locale from flag") {
         let args = try CLIArguments.parse(["--listen", "--locale", "ja-JP"])
-        let cfg = VoiceConfig.resolve(from: args, env: [:])
+        let cfg = VoiceConfig.resolve(from: args)
         try assertEqual(cfg.locale.identifier, "ja-JP")
     }
 
     test("VoiceConfig defaults locale to en-US for --listen") {
         let args = try CLIArguments.parse(["--listen"])
-        let cfg = VoiceConfig.resolve(from: args, env: [:])
+        let cfg = VoiceConfig.resolve(from: args)
         try assertEqual(cfg.locale.identifier, "en-US")
+    }
+
+    test("AudioOutputFormat rejects unsupported aac and accepts wav/pcm") {
+        try assertEqual(AudioOutputFormat.parse("wav"), .wav)
+        try assertEqual(AudioOutputFormat.parse("pcm"), .pcm)
+        try assertNil(AudioOutputFormat.parse("aac"))
+    }
+
+    test("VoiceConfig.avSpeechRate maps OpenAI speed 0.25-4.0 onto AVSpeechUtterance rate") {
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 1.0), 0.5)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 0.5), 0.25)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 0.25), 0.125)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 2.5), 0.75)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 4.0), 1.0)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 10.0), 1.0)
+        try assertEqual(VoiceConfig.avSpeechRate(forSpeed: 0.01), 0.125)
     }
 }

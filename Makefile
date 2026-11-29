@@ -2,7 +2,7 @@ PREFIX ?= /usr/local
 BINARY = dev
 VERSION_FILE = .version
 
-.PHONY: check-toolchain build install uninstall clean bump-patch bump-minor bump-major generate-build-info generate-demos generate-man-page man update-readme version release release-patch release-minor release-major package-release-asset print-release-asset print-release-sha256 update-homebrew-formula preflight benchmark test
+.PHONY: check-toolchain build install uninstall clean bump-patch bump-minor bump-major generate-build-info generate-demos generate-man-page man version release release-patch release-minor release-major package-release-asset print-release-asset print-release-sha256 update-homebrew-formula preflight benchmark test
 
 # --- Environment checks ---
 
@@ -130,15 +130,15 @@ bump-major:
 
 # --- Release targets (version bump + build, used by CI workflow only) ---
 
-release-patch: check-toolchain bump-patch generate-build-info update-readme
+release-patch: check-toolchain bump-patch generate-build-info
 	swift build -c release
 	@$(MAKE) --no-print-directory generate-man-page
 
-release-minor: check-toolchain bump-minor generate-build-info update-readme
+release-minor: check-toolchain bump-minor generate-build-info
 	swift build -c release
 	@$(MAKE) --no-print-directory generate-man-page
 
-release-major: check-toolchain bump-major generate-build-info update-readme
+release-major: check-toolchain bump-major generate-build-info
 	swift build -c release
 	@$(MAKE) --no-print-directory generate-man-page
 
@@ -170,12 +170,6 @@ generate-build-info:
 	else \
 		rm "$$tmp"; \
 	fi
-
-update-readme:
-	@v=$$(cat $(VERSION_FILE)); \
-	sed -i '' 's/Version [0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/Version '"$$v"'/' README.md; \
-	sed -i '' 's/version-[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*-blue/version-'"$$v"'-blue/' README.md; \
-	sed -i '' 's/expect: dev v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/expect: dev v'"$$v"'/' README.md
 
 generate-man-page:
 	@v=$$(cat $(VERSION_FILE)); \

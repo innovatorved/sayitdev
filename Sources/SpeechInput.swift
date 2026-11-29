@@ -25,7 +25,6 @@ enum SpeechInputError: Error, LocalizedError {
     case permissionDenied(String)
     case assetInstallFailed
     case noInputDevice
-    case microphoneNoAudio
     case transcriptionFailed(String)
     case emptyAudio
 
@@ -34,8 +33,6 @@ enum SpeechInputError: Error, LocalizedError {
         case .permissionDenied(let m): return m
         case .assetInstallFailed: return "Failed to install speech recognition model assets"
         case .noInputDevice: return "No microphone input device available"
-        case .microphoneNoAudio:
-            return "Microphone opened but received no audio — wait a moment and try again (another capture may still be releasing the device)"
         case .transcriptionFailed(let m): return m
         case .emptyAudio: return "No speech detected in audio"
         }
@@ -49,28 +46,17 @@ enum SpeechInput {
     // Public entry points hop to MainActor once and stay there for the whole operation.
     // Hummingbird handlers run on NIO worker threads; Speech/TCC abort off the main thread.
 
-    static func requestSpeechPermission() async throws {
-        try await onMainActor { try await ensureSpeechAuthorized() }
-    }
-
-    static func requestPermissions() async throws {
-        try await onMainActor {
-            try await ensureSpeechAuthorized()
-            try await ensureMicAuthorized()
-        }
-    }
-
     static func transcribeFile(url: URL, config: VoiceConfig) async throws -> TranscriptionResult {
         try await onMainActor {
             try await ensureSpeechAuthorized()
-            do {
-                return try await transcribeFileLegacy(url: url, config: config)
-            } catch {
-                if #available(macOS 26.0, *) {
+            if #available(macOS 26.0, *) {
+                do {
                     return try await transcribeFileModern(url: url, config: config)
+                } catch {
+                    return try await transcribeFileLegacy(url: url, config: config)
                 }
-                throw error
             }
+            return try await transcribeFileLegacy(url: url, config: config)
         }
     }
 
@@ -173,32 +159,31 @@ enum SpeechInput {
             }
         }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
-        final class Box: @unchecked Sendable {
+        let wantsTimestamps = config.timestamps
+        let collector = Task { () async throws -> (String, [TranscriptionSegment]) in
             var text = ""
             var segments: [TranscriptionSegment] = []
-        }
-        let box = Box()
-        let collector = Task {
             for try await result in transcriber.results where result.isFinal {
                 let slice = String(result.text.characters)
                 if slice.isEmpty { continue }
-                box.text += slice
-                if config.timestamps, let range = result.text.runs.first?.audioTimeRange {
-                    box.segments.append(TranscriptionSegment(
+                text += slice
+                if wantsTimestamps, let range = result.text.runs.first?.audioTimeRange {
+                    segments.append(TranscriptionSegment(
                         text: slice,
                         start: range.start.seconds,
                         end: range.end.seconds
                     ))
                 }
             }
+            return (text, segments)
         }
         let file = try AVAudioFile(forReading: url)
         _ = try await analyzer.analyzeSequence(from: file)
         try await analyzer.finalizeAndFinishThroughEndOfInput()
-        _ = await collector.result
-        let trimmed = box.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (collectedText, collectedSegments) = (try? await collector.value) ?? ("", [])
+        let trimmed = collectedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw SpeechInputError.emptyAudio }
-        return TranscriptionResult(text: trimmed, segments: box.segments.isEmpty ? nil : box.segments)
+        return TranscriptionResult(text: trimmed, segments: collectedSegments.isEmpty ? nil : collectedSegments)
     }
 
     @MainActor
@@ -208,13 +193,27 @@ enum SpeechInput {
         }
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.shouldReportPartialResults = false
+        let resumed = OSAllocatedUnfairLock(initialState: false)
         return try await withCheckedThrowingContinuation { cont in
             recognizer.recognitionTask(with: request) { result, error in
                 if let error {
-                    cont.resume(throwing: SpeechInputError.transcriptionFailed(error.localizedDescription))
+                    let shouldResume = resumed.withLock { done -> Bool in
+                        guard !done else { return false }
+                        done = true
+                        return true
+                    }
+                    if shouldResume {
+                        cont.resume(throwing: SpeechInputError.transcriptionFailed(error.localizedDescription))
+                    }
                     return
                 }
                 guard let result, result.isFinal else { return }
+                let shouldResume = resumed.withLock { done -> Bool in
+                    guard !done else { return false }
+                    done = true
+                    return true
+                }
+                guard shouldResume else { return }
                 let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty {
                     cont.resume(throwing: SpeechInputError.emptyAudio)
@@ -233,8 +232,12 @@ enum SpeechInput {
     ) async throws -> String {
         try ensureInputDeviceAvailable(config: config)
 
-        let session = try MicCaptureSession(locale: config.locale, listenConfig: listenConfig)
-        try session.start()
+        let session = try MicCaptureSession(
+            locale: config.locale,
+            listenConfig: listenConfig,
+            inputDeviceUID: config.inputDeviceUID
+        )
+        try await session.start()
 
         final class CaptureState: @unchecked Sendable {
             var resumed = false
@@ -246,7 +249,6 @@ enum SpeechInput {
         func finishCapture(with result: Result<String, Error>) {
             guard !state.resumed else { return }
             state.resumed = true
-            session.finishTeardown()
             state.result = result
         }
 
@@ -299,30 +301,41 @@ enum SpeechInput {
         }
 
         // Poll silence in this same @MainActor async function (no nested monitor Task).
-        while !state.resumed {
-            try await Task.sleep(for: .milliseconds(100))
-            if state.resumed { break }
+        do {
+            while !state.resumed {
+                try await Task.sleep(for: .milliseconds(100))
+                if state.resumed { break }
 
-            if let reason = session.pollStopReason() {
-                session.markShouldStop(reason: reason)
-            }
-            if session.shouldStop {
-                let heardSpeech = session.stopReason != .initialSilence
-                    || !session.lastPartial.isEmpty
-                session.stop(endAudio: heardSpeech)
-                if heardSpeech {
-                    for _ in 0..<8 where !state.resumed {
-                        try await Task.sleep(for: .milliseconds(100))
+                if let reason = session.pollStopReason() {
+                    session.markShouldStop(reason: reason)
+                }
+                if session.shouldStop {
+                    let heardSpeech = session.stopReason != .initialSilence
+                        || !session.lastPartial.isEmpty
+                    session.stop(endAudio: heardSpeech)
+                    if heardSpeech {
+                        for _ in 0..<8 where !state.resumed {
+                            try await Task.sleep(for: .milliseconds(100))
+                        }
                     }
+                    if !state.resumed {
+                        finalize(with: session.lastPartial)
+                    }
+                    break
                 }
-                if !state.resumed {
-                    finalize(with: session.lastPartial)
-                }
-                break
             }
+        } catch {
+            session.stop(endAudio: false)
+            await session.finishTeardown()
+            throw error
         }
 
-        switch state.result! {
+        await session.finishTeardown()
+
+        guard let finalResult = state.result else {
+            throw CancellationError()
+        }
+        switch finalResult {
         case .success(let text):
             return text
         case .failure(let error):

@@ -26,30 +26,14 @@ The tap bundles demo scripts as `dev-<name>` commands: `dev-cmd`, `dev-explain`,
 
 No build tools needed. See [brew-install.md](brew-install.md) for troubleshooting.
 
-### Homebrew core (optional)
-
-If `dev` lands in homebrew-core later:
-
-```bash
-brew install dev
-```
-
-## Option 2: Nix (nixpkgs)
-
-```bash
-nix profile install nixpkgs#dev-llm
-```
-
-Attribute name is `dev-llm` because nixpkgs already has an unrelated `dev` package (a particle-physics PDF library); the binary on `$PATH` is still `dev`. The package landed via [NixOS/nixpkgs#508084](https://github.com/NixOS/nixpkgs/pull/508084). See [docs/nixpkgs.md](nixpkgs.md) for automation details.
-
-## Option 3: Build from source
+## Option 2: Build from source
 
 Requires Swift 6.3+ with developer tools that include the **macOS 26.4 SDK**. Xcode is **not** required - Command Line Tools are enough.
 
 ```bash
 git clone https://github.com/innovatorved/sayitdev.git
-cd dev
-make install
+cd sayitdev
+make build && sudo make install
 ```
 
 `make install` builds a release binary and installs to `/usr/local/bin/dev`.

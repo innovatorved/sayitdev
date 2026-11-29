@@ -303,8 +303,10 @@ actor RemoteMCPConnection: Sendable {
             let toolsResp = try await post(MCPProtocol.toolsListRequest(id: allocId()))
             self.tools = try MCPProtocol.parseToolsListResponse(toolsResp)
         } catch let error as MCPError {
+            session.invalidateAndCancel()
             throw error
         } catch {
+            session.invalidateAndCancel()
             throw MCPError.processError("Remote MCP handshake failed for \(urlString): \(error)")
         }
     }
@@ -320,6 +322,7 @@ actor RemoteMCPConnection: Sendable {
     }
 
     func shutdown() async {
+        defer { session.finishTasksAndInvalidate() }
         guard let sid = sessionId else { return }
         var req = URLRequest(url: url, timeoutInterval: 5)
         req.httpMethod = "DELETE"

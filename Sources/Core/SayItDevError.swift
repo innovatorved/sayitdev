@@ -54,7 +54,7 @@ public enum SayItDevError: Error, Equatable, Hashable, Sendable {
             return .unknown(localizedDescription)
         }
 
-        return generationCase.apfelError(localizedDescription: localizedDescription)
+        return generationCase.sayItDevError(localizedDescription: localizedDescription)
     }
 
     private static func classifyLocalizedDescription(_ description: String) -> SayItDevError {
@@ -190,7 +190,7 @@ private enum FoundationModelsGenerationErrorCase: String, CaseIterable {
         allCases.first { mirror.contains($0.rawValue) }
     }
 
-    func apfelError(localizedDescription: String) -> SayItDevError {
+    func sayItDevError(localizedDescription: String) -> SayItDevError {
         switch self {
         case .guardrailViolation:
             return .guardrailViolation
@@ -256,8 +256,5 @@ extension SayItDevError: LocalizedError, CustomStringConvertible, CustomDebugStr
 /// Check whether an error is retryable.
 /// Locale-safe: classification matches Swift type names, not localizedDescription.
 public func isRetryableError(_ error: Error) -> Bool {
-    if let error = error as? ApfelError {
-        return error.isRetryable
-    }
     return SayItDevError.classify(error).isRetryable
 }

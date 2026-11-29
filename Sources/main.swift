@@ -222,6 +222,9 @@ if messagesJSON == nil && parsed.mode.acceptsStdinInput && isatty(STDIN_FILENO) 
     } catch let error as CLIParseError {
         printError(error.message)
         exit(exitUsageError)
+    } catch {
+        printError("failed to read stdin: \(error.localizedDescription)")
+        exit(exitUsageError)
     }
     if !stdinContent.isEmpty {
         pipedContent = stdinContent
@@ -300,7 +303,7 @@ if (parsed.mode == .single || parsed.mode == .stream || parsed.mode == .speak) &
     }
 }
 
-let voiceConfig = VoiceConfig.resolve(from: parsed, env: ProcessInfo.processInfo.environment)
+let voiceConfig = VoiceConfig.resolve(from: parsed)
 
 // Check model availability for modes that need it.
 switch parsed.mode {
@@ -421,10 +424,6 @@ do {
             exit(SayItDevExitCodes.speechAssetFailed)
         } catch SpeechInputError.noInputDevice {
             printError(SpeechInputError.noInputDevice.localizedDescription)
-            await shutdownMCP()
-            exit(SayItDevExitCodes.noInputDevice)
-        } catch SpeechInputError.microphoneNoAudio {
-            printError(SpeechInputError.microphoneNoAudio.localizedDescription)
             await shutdownMCP()
             exit(SayItDevExitCodes.noInputDevice)
         } catch SpeechInputError.emptyAudio {

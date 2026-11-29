@@ -223,4 +223,21 @@ func runBufferedLineReaderTests() {
         try assertTrue(first.contains("protocolVersion"))
         try assertTrue(second.contains("\"name\":\"add\""))
     }
+
+    test("throws when line exceeds maxLineBytes limit") {
+        let (readFD, writeFD) = makePipe()
+        defer { close(readFD); close(writeFD) }
+
+        writeString(writeFD, String(repeating: "a", count: 64) + "\n")
+
+        let reader = BufferedLineReader(fileDescriptor: readFD, bufferSize: 16, maxLineBytes: 32)
+        var didThrow = false
+        do {
+            _ = try reader.readLine(timeoutMilliseconds: 1000, operationDescription: "test")
+        } catch {
+            didThrow = true
+            try assertTrue("\(error)".contains("exceeded"), "Expected line limit error, got: \(error)")
+        }
+        try assertTrue(didThrow, "Expected line limit error")
+    }
 }

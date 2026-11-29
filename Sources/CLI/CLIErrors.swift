@@ -54,13 +54,4 @@ public enum CLIErrors {
     public static func modeConflict(_ first: String, _ second: String) -> CLIParseError {
         CLIParseError("cannot combine \(first) and \(second)")
     }
-
-    /// Build a file-read error with the reason and path.
-    ///
-    /// - Parameters:
-    ///   - path: The file path that failed to read.
-    ///   - reason: Human-readable cause (e.g., `"no such file"`).
-    public static func fileReadError(path: String, reason: String) -> CLIParseError {
-        CLIParseError("\(reason): \(path)")
-    }
 }

@@ -140,7 +140,8 @@ func handleChatCompletion(_ request: Request, context: some RequestContext) asyn
     let contextConfig = ContextConfig(
         strategy: chatRequest.x_context_strategy.flatMap { ContextStrategy(rawValue: $0) } ?? .newestFirst,
         maxTurns: chatRequest.x_context_max_turns,
-        outputReserve: chatRequest.x_context_output_reserve ?? BodyLimits.defaultOutputReserveTokens
+        outputReserve: chatRequest.x_context_output_reserve ?? BodyLimits.defaultOutputReserveTokens,
+        permissive: serverState.config.permissive
     )
 
     // Build session options from request (retry config comes from server config)
@@ -197,14 +198,15 @@ func handleChatCompletion(_ request: Request, context: some RequestContext) asyn
     let requestId = "chatcmpl-\(UUID().uuidString.prefix(12).lowercased())"
     let created = Int(Date().timeIntervalSince1970)
 
-    var imageURLs: [URL] = []
+    var resolvedImages: [ResolvedImage] = []
     if #available(macOS 27.0, *) {
         let rawURLs = chatRequest.messages.last?.imageURLs ?? []
         for raw in rawURLs {
             do {
-                let resolved = try await ImagePayloadResolver.resolve(urlString: raw)
-                imageURLs.append(resolved)
+                let resolved = try await ImagePayloadResolver.resolve(urlString: raw, allowLocalFiles: false)
+                resolvedImages.append(resolved)
             } catch {
+                resolvedImages.forEach { $0.cleanup() }
                 return chatFailure(
                     status: .badRequest,
                     message: "Unable to load image content.",
@@ -215,6 +217,14 @@ func handleChatCompletion(_ request: Request, context: some RequestContext) asyn
                     event: "image resolution failed"
                 )
             }
+        }
+    }
+    let imageURLs = resolvedImages.map(\.url)
+    let tempImageURLs = resolvedImages.filter(\.isTemporary).map(\.url)
+    var ownsImageCleanup = false
+    defer {
+        if !ownsImageCleanup {
+            for url in tempImageURLs { try? FileManager.default.removeItem(at: url) }
         }
     }
 
@@ -236,9 +246,10 @@ func handleChatCompletion(_ request: Request, context: some RequestContext) asyn
     // json_schema -> schema-guided generation (#167, streaming #171).
     if let schema = structuredSchema {
         if isStreaming {
+            ownsImageCleanup = true
             let result = structuredStreamingResponse(
                 session: session, prompt: finalPrompt, schema: schema,
-                imageURLs: imageURLs,
+                imageURLs: imageURLs, tempImageURLs: tempImageURLs,
                 id: requestId, created: created, genOpts: genOpts,
                 promptTokens: promptTokens, includeUsage: includeUsage,
                 requestBody: requestBodyString, events: events)
@@ -253,8 +264,9 @@ func handleChatCompletion(_ request: Request, context: some RequestContext) asyn
     }
 
     if isStreaming {
+        ownsImageCleanup = true
         let result = streamingResponse(session: session, prompt: finalPrompt,
-                                       imageURLs: imageURLs,
+                                       imageURLs: imageURLs, tempImageURLs: tempImageURLs,
                                        id: requestId, created: created,
                                        genOpts: genOpts, promptTokens: promptTokens,
                                        includeUsage: includeUsage, jsonMode: jsonMode,
@@ -529,6 +541,7 @@ private func streamingResponse(
     session: LanguageModelSession,
     prompt: String,
     imageURLs: [URL] = [],
+    tempImageURLs: [URL] = [],
     id: String,
     created: Int,
     genOpts: GenerationOptions,
@@ -558,6 +571,7 @@ private func streamingResponse(
             var completionTokens = 0
 
             defer {
+                for url in tempImageURLs { try? FileManager.default.removeItem(at: url) }
                 Task {
                     await cleanup.run {
                         await serverState.semaphore.signal()
@@ -942,6 +956,7 @@ private func structuredStreamingResponse(
     prompt: String,
     schema: GenerationSchema,
     imageURLs: [URL] = [],
+    tempImageURLs: [URL] = [],
     id: String,
     created: Int,
     genOpts: GenerationOptions,
@@ -969,6 +984,7 @@ private func structuredStreamingResponse(
             var completionTokens = 0
 
             defer {
+                for url in tempImageURLs { try? FileManager.default.removeItem(at: url) }
                 Task {
                     await cleanup.run {
                         await serverState.semaphore.signal()
